@@ -1,0 +1,458 @@
+{
+ "format": "carte-projet 1",
+ "titre": "Calculette Eau froide : le parcours de l'utilisateur",
+ "sous_titre": [
+  "Version 2, validée le 2026-11-28",
+  "Version 1 validée par Marius, avec la saisie graphique sur synoptique (CVC et VRD) ajoutée à sa demande."
+ ],
+ "titre_pos": [
+  40.0,
+  25.0
+ ],
+ "legende": {
+  "x": 1080.0,
+  "y": 20.0,
+  "l": 700.0,
+  "h": 100.0
+ },
+ "zones": [
+  {
+   "id": "z1",
+   "titre": "Calculette CVC : NF DTU 60.11 P1-1",
+   "x": 40.0,
+   "y": 140.0,
+   "l": 1740.0,
+   "h": 300.0
+  },
+  {
+   "id": "z2",
+   "titre": "Calculette VRD : NF EN 805",
+   "x": 40.0,
+   "y": 480.0,
+   "l": 1740.0,
+   "h": 300.0
+  },
+  {
+   "id": "z3",
+   "titre": "Ce que l'outil rend",
+   "x": 40.0,
+   "y": 820.0,
+   "l": 1740.0,
+   "h": 180.0
+  },
+  {
+   "id": "zp",
+   "titre": "Mis de côté pour l'instant",
+   "x": 40.0,
+   "y": 1040.0,
+   "l": 850.0,
+   "h": 200.0
+  },
+  {
+   "id": "zq",
+   "titre": "Décisions du 2026-11-28",
+   "x": 930.0,
+   "y": 1040.0,
+   "l": 850.0,
+   "h": 200.0
+  }
+ ],
+ "tuiles": [
+  {
+   "id": "b0",
+   "x": 80.0,
+   "y": 200.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "hors_app",
+   "titre": "Plans et programme",
+   "texte": [
+    "appareils par logement ou local, étages"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b1",
+   "x": 380.0,
+   "y": 200.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Saisie des appareils",
+   "texte": [
+    "posés sur le synoptique, par logement"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b2",
+   "x": 680.0,
+   "y": 200.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Arbre des tronçons",
+   "texte": [
+    "tracés sur le synoptique, L, H, matériau"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b3",
+   "x": 980.0,
+   "y": 200.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Débits et simultanéité",
+   "texte": [
+    "méthode générale § 3.2 ou simplifiée § 3.3"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b4",
+   "x": 1280.0,
+   "y": 200.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Diamètres et pressions",
+   "texte": [
+    "vitesse, pertes, point défavorisé"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b5",
+   "x": 1280.0,
+   "y": 320.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Alertes",
+   "texte": [
+    "vitesse, 1 bar, 4 bar, hors domaine"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v1",
+   "x": 80.0,
+   "y": 540.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Débit de pointe",
+   "texte": [
+    "par bâtiment, transmis par le CVC"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v2",
+   "x": 380.0,
+   "y": 540.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Tracé enterré",
+   "texte": [
+    "sur le synoptique, dénivelés, matériau"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v3",
+   "x": 680.0,
+   "y": 540.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Pertes de charge",
+   "texte": [
+    "Colebrook, singulières, compteur"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v4",
+   "x": 980.0,
+   "y": 540.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Diamètres enterrés",
+   "texte": [
+    "PEHD, fonte NF EN 545, annexe A.10"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v5",
+   "x": 1280.0,
+   "y": 540.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Surpresseur",
+   "texte": [
+    "NF EN 806-2 § 15, réservoir, pompes"
+   ],
+   "note": ""
+  },
+  {
+   "id": "v0",
+   "x": 80.0,
+   "y": 660.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "hors_app",
+   "titre": "Concessionnaire",
+   "texte": [
+    "pression disponible au branchement"
+   ],
+   "note": ""
+  },
+  {
+   "id": "s2",
+   "x": 1280.0,
+   "y": 880.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Export",
+   "texte": [
+    "débit et HMT pour le fabricant"
+   ],
+   "note": "dans la note VRD"
+  },
+  {
+   "id": "s1",
+   "x": 1540.0,
+   "y": 880.0,
+   "l": 230.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Note de calcul",
+   "texte": [
+    "imprimable, charte B27, sources"
+   ],
+   "note": "CVC et VRD, PDF par le navigateur"
+  },
+  {
+   "id": "s0",
+   "x": 80.0,
+   "y": 880.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "hors_app",
+   "titre": "Hub B27",
+   "texte": [
+    "deux tuiles : CVC et VRD"
+   ],
+   "note": "après la bêta"
+  },
+  {
+   "id": "p1",
+   "x": 80.0,
+   "y": 1100.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "de_cote",
+   "titre": "Incendie",
+   "texte": [
+    "RIA, poteaux : hors calcul"
+   ],
+   "note": ""
+  },
+  {
+   "id": "p2",
+   "x": 380.0,
+   "y": 1100.0,
+   "l": 240.0,
+   "h": 80.0,
+   "etat": "de_cote",
+   "titre": "Réseau maillé",
+   "texte": [
+    "modélisation de l'annexe A.11"
+   ],
+   "note": ""
+  },
+  {
+   "id": "b6",
+   "x": 380.0,
+   "y": 320.0,
+   "l": 540.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Synoptique de saisie",
+   "texte": [
+    "saisie graphique : poser, relier, cliquer pour éditer, calcul en direct"
+   ],
+   "note": ""
+  }
+ ],
+ "textes": [
+  {
+   "id": "q1",
+   "x": 955.0,
+   "y": 1085.0,
+   "l": 800.0,
+   "h": 140.0,
+   "lignes": [
+    "1. Deux calculettes, deux tuiles du Hub : chacune sous la responsabilité de son chargé d'affaires.",
+    "2. Pas d'Excel à reprendre : on part de la norme.",
+    "3. CVC : méthode générale (§ 3.2) et simplifiée (§ 3.3, unités de charge), au choix.",
+    "4. Surpresseur : point de fonctionnement, réservoir et pompes.",
+    "5. Saisie graphique sur synoptique, le même pour le CVC et pour le tracé VRD.",
+    "6. Volume du réservoir : aucun texte ne le fixe, à définir avec le fabricant.",
+    "7. Hub : la CVC reprend la carte \"Dimensionnement Eau froide sanitaire\", la VRD en ajoute une."
+   ],
+   "italique": false
+  }
+ ],
+ "liens": [
+  {
+   "de": "b1",
+   "vers": "b2",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b2",
+   "vers": "b3",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b3",
+   "vers": "b4",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b4",
+   "vers": "b5",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b3",
+   "vers": "v1",
+   "libelle": "débit de pointe, transmis par le CVC",
+   "pointille": true,
+   "points": [
+    [
+     1100.0,
+     460.0
+    ],
+    [
+     290.0,
+     460.0
+    ]
+   ]
+  },
+  {
+   "de": "v1",
+   "vers": "v2",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "v2",
+   "vers": "v3",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "v3",
+   "vers": "v4",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "v4",
+   "vers": "v5",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "v0",
+   "vers": "v5",
+   "libelle": "",
+   "pointille": false,
+   "points": [
+    [
+     1460.0,
+     700.0
+    ]
+   ]
+  },
+  {
+   "de": "b5",
+   "vers": "s1",
+   "libelle": "",
+   "pointille": false,
+   "points": [
+    [
+     1700.0,
+     360.0
+    ]
+   ]
+  },
+  {
+   "de": "v5",
+   "vers": "s1",
+   "libelle": "",
+   "pointille": false,
+   "points": [
+    [
+     1620.0,
+     580.0
+    ]
+   ]
+  },
+  {
+   "de": "v5",
+   "vers": "s2",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b0",
+   "vers": "b6",
+   "libelle": "",
+   "pointille": false,
+   "points": [
+    [
+     200.0,
+     360.0
+    ]
+   ]
+  },
+  {
+   "de": "b6",
+   "vers": "b1",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  },
+  {
+   "de": "b6",
+   "vers": "b2",
+   "libelle": "",
+   "pointille": false,
+   "points": []
+  }
+ ]
+}

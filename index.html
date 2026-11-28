@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculettes Eau froide</title>
+<link rel="stylesheet" href="src/style.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('calculette_ef_theme')||'light';}catch(e){}</script>
+<style>
+  .choix{max-width:760px;margin:40px auto;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  .choix a{text-decoration:none;color:inherit}
+  .choix .carte{height:100%}
+  .choix h3{margin:0 0 6px;font-size:17px;color:var(--primaire-encre)}
+  .choix p{margin:0 0 6px;font-size:13.5px;color:var(--encre-2)}
+  </style>
+</head>
+<body>
+<header><h1>Calculettes Eau froide</h1></header>
+<div class="choix">
+  <a href="cvc.html"><div class="carte"><h3>CVC : distribution intérieure</h3>
+    <p>Débits, diamètres et pressions du compteur aux appareils, NF DTU 60.11 P1-1.</p>
+    <p>Sous la responsabilité du chargé d'affaires CVC ; il transmet le débit de pointe au VRD.</p></div></a>
+  <a href="vrd.html"><div class="carte"><h3>VRD : réseau enterré et surpresseur</h3>
+    <p>Diamètres, pertes de charge et surpresseur du branchement aux bâtiments, NF EN 805 et NF EN 806-2.</p>
+    <p>Sous la responsabilité du chargé d'affaires VRD, à partir des débits de pointe transmis par le CVC.</p></div></a>
+</div>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculette Eau froide VRD</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2320718f'/%3E%3Cpath d='M16 6c-4 5.5-7 9.2-7 12.6A7 7 0 0 0 23 18.6C23 15.2 20 11.5 16 6z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/style.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('calculette_ef_theme')||'light';}catch(e){}</script>
+</head>
+<body>
+<header>
+  <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c-3.5 4.8-6 8-6 11a6 6 0 0 0 12 0c0-3-2.5-6.2-6-11z"/></svg></span>
+  <div>
+    <h1>Calculette Eau froide, VRD</h1>
+    <div class="sub">Réseau enterré et surpresseur : NF EN 805 (février 2025) et NF EN 806-2 (novembre 2005), § 15</div>
+  </div>
+  <div class="espace"></div>
+  <div class="actions">
+    <input id="nomProjet" class="bouton" style="cursor:text;width:190px" placeholder="Nom de l'affaire" aria-label="Nom de l'affaire">
+    <button class="bouton" id="bExemple">Exemple</button>
+    <button class="bouton" id="bNouveau">Nouveau</button>
+    <button class="bouton" id="bOuvrir">Ouvrir</button>
+    <button class="bouton" id="bEnregistrer">Enregistrer</button>
+    <button class="bouton" id="bImprimer">Imprimer</button>
+    <button class="bouton" id="bTheme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre">◐</button>
+    <input type="file" id="fichier" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main>
+  <section id="colParam">
+    <div class="carte">
+      <h2>Branchement</h2>
+      <div class="champ"><label for="pMin">Pression de service minimale disponible</label><input id="pMin" type="number" step="0.1" min="0"><div class="aide">bar au branchement, donnée du distributeur (NF EN 806-2, § 15.3.4)</div></div>
+      <div class="champ"><label for="pStat">Pression statique maximale</label><input id="pStat" type="number" step="0.1" min="0"><div class="aide">bar, sans puisage</div></div>
+      <div class="champ"><label for="pCompteur">Perte du compteur</label><input id="pCompteur" type="number" step="0.05" min="0"><div class="aide">bar au débit de pointe, donnée du distributeur ou du fabricant</div></div>
+      <div class="champ"><label for="pAppareils">Autres appareils</label><input id="pAppareils" type="number" step="0.05" min="0"><div class="aide">bar : disconnecteur, filtre, dosage...</div></div>
+      <div class="champ"><label for="pDiB">Diamètre intérieur de l'arrivée au surpresseur</label><input id="pDiB" type="number" step="1" min="0"><div class="aide">mm ; 0 = celui du tronçon qui arrive au surpresseur. Sert au choix du raccordement (§ 15.3.5).</div></div>
+    </div>
+    <div class="carte">
+      <h2>Canalisations</h2>
+      <div class="champ"><label for="pMateriau">Matériau par défaut</label><select id="pMateriau"></select></div>
+      <div class="champ"><label for="pK">Rugosité k</label><input id="pK" type="number" step="0.05" min="0"><div class="aide">mm. k2 (raccords et vannes compris) : 0,1 à 0,4 mm en adduction et conduites principales, 0,4 à 1,0 mm en conduites secondaires (NF EN 805, § 7.3.3 et A.9).</div></div>
+      <div class="champ"><label for="pSing">Pertes singulières</label><input id="pSing" type="number" step="1" min="0"><div class="aide">% en plus, seulement avec une rugosité k1 (§ 7.3.3) ; 0 avec k2.</div></div>
+      <div class="champ"><label for="pVmax">Vitesse de choix des diamètres</label><input id="pVmax" type="number" step="0.1" min="0.3"><div class="aide">m/s. Plage convenable 0,5 à 2,0 m/s (A.10).</div></div>
+    </div>
+    <div class="carte noprint">
+      <h2>Note de calcul</h2>
+      <details><summary class="vide" style="cursor:pointer;margin-bottom:8px">Renseignements de l'affaire</summary><div id="formAffaire"></div></details>
+      <button class="bouton primaire" id="bNote" style="margin-top:6px">Ouvrir la note de calcul</button>
+      <div class="vide" style="margin-top:6px">La note s'ouvre dans un nouvel onglet, à la charte B27 ; Ctrl + P pour l'enregistrer en PDF.</div>
+    </div>
+  </section>
+
+  <section id="colCentre">
+    <div class="carte">
+      <div class="outils">
+        <button class="bouton" data-mode="selection" aria-pressed="true">Sélection</button>
+        <button class="bouton" data-mode="groupe" title="Clic dans le vide : pose un bâtiment relié à l'élément sélectionné">+ Bâtiment</button>
+        <button class="bouton" data-mode="noeud" title="Clic dans le vide : pose un té, un regard ou un coude">+ Nœud</button>
+        <button class="bouton" data-mode="relier">Relier</button>
+        <button class="bouton" id="bCadrer">Cadrer</button>
+        <span class="aide" id="aideMode"></span>
+      </div>
+      <svg id="synoptique" aria-label="Synoptique du réseau enterré"></svg>
+    </div>
+    <div class="carte">
+      <h2>Résultats</h2>
+      <div class="chiffres" id="chiffres"></div>
+      <ul class="alertes" id="alertes"></ul>
+      <div class="tableau"><table class="res" id="tabTroncons"></table></div>
+      <h2 style="margin-top:14px">Pressions aux points de livraison</h2>
+      <div class="tableau"><table class="res" id="tabNoeuds"></table></div>
+      <h2 style="margin-top:14px">Surpresseur</h2>
+      <div id="surpresseur"></div>
+      <ul class="hyp" id="hypotheses"></ul>
+    </div>
+    <div class="carte sources">
+      Calcul selon la NF EN 805 (février 2025) : Darcy-Weisbach et Colebrook (§ 7.3.2, formules 1 à 4), rugosité de calcul k1 ou k2 (§ 7.3.3, A.9), vitesses (§ 7.3.4, A.10), compteur et pompes comptés à part (§ 7.3.3). Viscosité de l'eau 1,31 × 10⁻⁶ m²/s (valeur du NF DTU 60.11 P3, août 2013). Surpression selon la NF EN 806-2 (novembre 2005), § 15.2.1 et 15.3.4 ; raccordement direct ou réservoir à l'aspiration selon § 15.3.5.2 ; doublement des pompes à envisager (NF EN 805, A.21). Fonte ductile : NF EN 545 (décembre 2010), tableaux 9 et 16. Réseau maillé et incendie hors de l'outil.
+    </div>
+  </section>
+
+  <aside id="colSel">
+    <div class="carte" id="panneau"></div>
+  </aside>
+</main>
+<div class="message" id="message" role="status"></div>
+
+<script src="src/en805.js"></script>
+<script src="src/synoptique.js"></script>
+<script src="src/charte_b27.js"></script>
+<script src="src/note_b27.js"></script>
+<script src="src/vrd.js"></script>
+</body>
+</html>
