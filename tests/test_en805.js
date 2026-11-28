@@ -50,6 +50,14 @@ test("site : débits cumulés, diamètres, surpresseur", () => {
   if (s.directPossible) proche(s.pompes, Math.ceil(s.vArret / 0.15), 0);
   else assert.strictEqual(s.pompes, undefined);
 });
+test("chemin critique : bâtiment à la plus faible marge, pertes cohérentes", () => {
+  const r = E.calculer(site());
+  const c = r.critique;
+  assert.ok(c && c.etapes.length > 0);
+  assert.strictEqual(r.surpresseur.pire, site().noeuds.find(n => n.id === c.noeud).nom);
+  proche(c.pDepart, c.pBranchement - c.compteur - c.appareils, 1e-12);
+  proche(c.pDepart - c.lin - c.sing - c.dz, c.p, 1e-9);
+});
 test("pas de surpresseur si la pression suffit", () => {
   const x = site(); x.parametres.pMin = 6;
   const r = E.calculer(x);

@@ -85,6 +85,8 @@
       const l2 = `${fmt(r.q, 2)} l/s${r.v != null ? "  " + fmt(r.v, 2) + " m/s" : ""}`;
       return { lignes: [l1, l2], niveau };
     },
+    critique: () => montrerCritique && resultat && resultat.critique
+      ? { troncons: new Set(resultat.critique.etapes.map(e => e.troncon)), noeud: resultat.critique.noeud } : null,
     etatNoeud: n => {
       const r = resultat && resultat.noeuds[n.id];
       if (!r || n.type === "noeud") return null;
@@ -160,6 +162,7 @@
         <td class="${cl}">${fmt(x.p, 2)}</td><td>${fmt(x.pStat, 2)}</td><td class="g ${cl}">${ctl.join(", ")}</td></tr>`;
     }
     $("tabNoeuds").innerHTML = g + "</tbody>";
+    $("bilan").innerHTML = BILAN.html(r.critique, { vrd: false, nom: nomNoeud, ico: CHARTE.ico });
     $("hypotheses").innerHTML = r.hypotheses.map(t => `<li>${esc(t)}</li>`).join("");
 
     resumer(s, pire, al);
@@ -168,6 +171,24 @@
       : "Le débit de pointe apparaît dès qu'un appareil est relié au compteur.";
   }
 
+  /* ---------------- chemin critique : surlignage sur le synoptique, bascule, bilan */
+  let montrerCritique = true;
+  try { montrerCritique = localStorage.getItem("calculette_ef_critique") !== "0"; } catch (e) { /* rien */ }
+  $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
+  $("bCritique").addEventListener("click", () => {
+    montrerCritique = !montrerCritique;
+    $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
+    try { localStorage.setItem("calculette_ef_critique", montrerCritique ? "1" : "0"); } catch (e) { /* rien */ }
+    syn.dessiner();
+  });
+  $("bVoirCritique").addEventListener("click", () => {
+    if (!montrerCritique) $("bCritique").click();
+    CHARTE.montrerOnglet("reseau");
+  });
+  $("bilan").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-t]");
+    if (tr) { syn.selectionner({ type: "troncon", id: tr.dataset.t }); CHARTE.montrerOnglet("reseau"); }
+  });
   for (const tab of ["tabTroncons", "tabNoeuds"]) $(tab).addEventListener("click", e => {
     const tr = e.target.closest("tr[data-t], tr[data-n]");
     if (!tr) return;
@@ -175,9 +196,10 @@
   });
 
   /* ---------------- panneau de sélection */
-  function champ(lib, html, aide) {
+  /* Champ du panneau de sélection, à la charte (.fld) ; l'explication passe dans une bulle (i). */
+  function champ(lib, html, aide, pleine) {
     html = html.replace(/^<(input|select)/, `<$1 aria-label="${esc(lib)}"`);
-    return `<div class="champ"><label>${lib}</label>${html}${aide ? `<div class="aide">${aide}</div>` : ""}</div>`;
+    return `<div class="fld${pleine ? " pleine" : ""}"><span class="intitule"${aide ? ` data-aide="${aide}"` : ""}>${lib}</span>${html}</div>`;
   }
   function optionsMateriau(val, avecDefaut) {
     let h = avecDefaut ? `<option value="">Par défaut (${esc(D.MATERIAUX[reseau.parametres.materiau].nom)})</option>` : "";
@@ -188,48 +210,56 @@
     const mat = t.materiau || reseau.parametres.materiau;
     let tubes = `<option value="">Automatique</option>`;
     for (const c of D.catalogue(mat)) tubes += `<option value="${c.di}" ${Number(t.diForce) === c.di ? "selected" : ""}>${esc(c.tube)} (di ${fmt(c.di, 1)})</option>`;
-    return `<h3>Tronçon ${esc(t.id)} <span style="text-transform:none;letter-spacing:0;font-weight:400">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h3>` +
+    return `<section class="sel-bloc"><h3>Tronçon ${esc(t.id)} <span class="sel-de">${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))}</span></h3><div class="grid2">` +
       champ("Longueur (m)", `<input type="number" min="0" step="0.5" data-t="longueur" value="${t.longueur ?? ""}">`) +
-      champ("Emplacement", `<select data-t="emplacement"><option value="distribution" ${t.emplacement !== "colonne" ? "selected" : ""}>Distribution (2 m/s)</option><option value="colonne" ${t.emplacement === "colonne" ? "selected" : ""}>Colonne montante (1,5 m/s)</option></select>`,
-        "Vitesse de calcul de la méthode générale (§ 3.1).") +
-      champ("Matériau", `<select data-t="materiau">${optionsMateriau(t.materiau || "", true)}</select>`) +
-      champ("Diamètre", `<select data-t="diForce">${tubes}</select>`) +
-      `<div id="selRes"></div>`;
+      champ("Emplacement", `<select data-t="emplacement"><option value="distribution" ${t.emplacement !== "colonne" ? "selected" : ""}>Distribution</option><option value="colonne" ${t.emplacement === "colonne" ? "selected" : ""}>Colonne</option></select>`, "emplacement") +
+      champ("Matériau", `<select data-t="materiau">${optionsMateriau(t.materiau || "", true)}</select>`, null, true) +
+      champ("Diamètre", `<select data-t="diForce">${tubes}</select>`, null, true) +
+      `</div><div id="selRes"></div></section>`;
   }
 
   function panneau() {
     const el = $("panneau"), sel = syn.sel;
     if (!sel) {
       el.innerHTML = `<p class="vide" style="margin-top:0">Cliquez un élément du synoptique pour le modifier.</p>
-        <p class="vide">Pour saisir : choisissez "+ Logement / appareils" puis cliquez dans une bande de niveau ; le logement est relié à l'élément sélectionné (ou au compteur). Un nœud sert de té ou de pied de colonne. Glisser un élément le déplace ; glisser le fond déplace la vue ; la molette zoome ; Suppr efface la sélection.</p>`;
+        <p class="vide">Pour saisir : choisissez l'outil "Logement ou appareils" puis cliquez dans une bande de niveau ; le logement est relié à l'élément sélectionné (ou au compteur). Un nœud sert de té ou de pied de colonne. Glisser un élément le déplace ; glisser le fond déplace la vue ; la molette zoome ; Suppr efface la sélection.</p>`;
       return;
     }
     if (sel.type === "troncon") {
       const t = reseau.troncons.find(x => x.id === sel.id);
       if (!t) { syn.sel = null; return panneau(); }
-      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
+      el.innerHTML = blocTroncon(t) + `<button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
       lierTroncon(el, t);
     } else {
       const n = reseau.noeuds.find(x => x.id === sel.id);
       if (!n) { syn.sel = null; return panneau(); }
       const etages = reseau.parametres.etages.map((e, i) => `<option value="${i}" ${n.etage === i ? "selected" : ""}>${esc(e.nom)}</option>`).join("");
-      let h = `<h3>${n.type === "source" ? "Point d'alimentation" : n.type === "groupe" ? "Logement ou groupe d'appareils" : "Nœud"}</h3>` +
-        champ("Nom", `<input type="text" data-n="nom" value="${esc(n.nom || "")}">`);
-      if (n.type !== "source") h += champ("Type", `<select data-n="type"><option value="groupe" ${n.type === "groupe" ? "selected" : ""}>Groupe d'appareils</option><option value="noeud" ${n.type === "noeud" ? "selected" : ""}>Nœud</option></select>`);
+      let h = `<section class="sel-bloc"><h3>${n.type === "source" ? "Point d'alimentation" : n.type === "groupe" ? "Logement ou groupe d'appareils" : "Nœud"}</h3><div class="grid2">` +
+        champ("Nom", `<input type="text" data-n="nom" value="${esc(n.nom || "")}">`, null, true);
+      if (n.type !== "source") h += champ("Type", `<select data-n="type"><option value="groupe" ${n.type === "groupe" ? "selected" : ""}>Appareils</option><option value="noeud" ${n.type === "noeud" ? "selected" : ""}>Nœud</option></select>`);
       h += champ("Niveau", `<select data-n="etage">${etages}</select>`) +
-        champ("Hauteur sur plancher (m)", `<input type="number" step="0.1" data-n="hauteur" value="${n.hauteur || 0}">`);
-      if (n.type === "source") h += `<p class="vide">Les pressions au compteur se règlent dans l'onglet Projet et hypothèses.</p>`;
+        champ("Hauteur (m)", `<input type="number" step="0.1" data-n="hauteur" value="${n.hauteur || 0}">`, "hauteur");
+      if (n.type === "groupe") h += champ("Nombre", `<input type="number" min="1" step="1" data-n="nombre" value="${n.nombre || 1}">`, "nombre");
+      h += `</div>`;
+      if (n.type === "source") h += `<p class="hint">Les pressions au compteur se règlent dans l'onglet Projet et hypothèses.</p>`;
       if (n.type === "groupe") {
-        h += champ("Nombre identiques", `<input type="number" min="1" step="1" data-n="nombre" value="${n.nombre || 1}">`, "Logements identiques desservis depuis ce point.") +
-          `<label class="case"><input type="checkbox" data-n="logement" ${n.logement ? "checked" : ""}> Entrée de logement : 1 bar minimum en collectif (§ 3.1)</label>` +
-          `<div class="appareils">` + D.APPAREILS.map(a => {
-            const v = Number((n.appareils || {})[a.id]) || 0;
-            return `<label class="${v ? "" : "zero"}" title="${a.q} l/s${a.lu ? ", " + a.lu + " Lu" : ""}">${esc(a.nom)}</label><input type="number" min="0" step="1" data-app="${a.id}" value="${v}" aria-label="${esc(a.nom)}">`;
-          }).join("") + `</div>`;
+        const app = n.appareils || {};
+        const presents = D.APPAREILS.filter(a => Number(app[a.id]) > 0), absents = D.APPAREILS.filter(a => !(Number(app[a.id]) > 0));
+        const total = presents.reduce((s, a) => s + Number(app[a.id]), 0);
+        h += `<label class="case" style="margin-top:12px"><input type="checkbox" data-n="logement" ${n.logement ? "checked" : ""}> <span data-aide="logement">Entrée de logement</span></label></section>` +
+          `<section class="sel-bloc"><h3>Appareils <span class="sel-de">${total} ${n.nombre > 1 ? "par unité" : "en tout"}</span></h3>` +
+          (presents.length ? `<div class="app-liste">` + presents.map(a =>
+            `<div class="app-ligne"><span class="app-ico">${APPAREILS_SVG.svg(a.id, 22)}</span><span class="app-nom" title="${fmt(a.q, 2)} l/s${a.lu ? ", " + a.lu + " Lu" : ""}">${esc(a.nom)}</span><span class="compteur">` +
+            `<button type="button" data-pas="-1" data-id="${a.id}" aria-label="Un ${esc(a.nom)} de moins" data-ico="moins" data-ico-taille="14"></button>` +
+            `<input type="number" min="0" step="1" data-app="${a.id}" value="${Number(app[a.id])}" aria-label="${esc(a.nom)}">` +
+            `<button type="button" data-pas="1" data-id="${a.id}" aria-label="Un ${esc(a.nom)} de plus" data-ico="plus" data-ico-taille="14"></button></span></div>`).join("") + `</div>`
+            : `<p class="hint" style="margin:0">Aucun appareil pour l'instant.</p>`) +
+          `<button type="button" class="btn sec petit app-ajout" data-bibli data-ico="plus">Ajouter un appareil</button>`;
       }
+      h += `</section>`;
       const t = reseau.troncons.find(x => x.vers === n.id);
-      if (t) h += `<hr class="sep">` + blocTroncon(t);
-      if (n.type !== "source") h += `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
+      if (t) h += blocTroncon(t);
+      if (n.type !== "source") h += `<button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
       el.innerHTML = h;
       el.querySelectorAll("[data-n]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
         const k = inp.dataset.n;
@@ -244,15 +274,63 @@
       el.querySelectorAll("[data-app]").forEach(inp => inp.addEventListener("input", () => {
         n.appareils = n.appareils || {};
         n.appareils[inp.dataset.app] = Math.max(0, Math.round(Number(inp.value) || 0));
-        inp.previousElementSibling.classList.toggle("zero", !n.appareils[inp.dataset.app]);
         recalculer();
       }));
+      // Un appareil remis à zéro au clavier rejoint les puces quand on quitte le champ
+      el.querySelectorAll("[data-app]").forEach(inp => inp.addEventListener("change", () => { if (!n.appareils[inp.dataset.app]) panneauGarde(); }));
+      el.querySelectorAll("[data-pas]").forEach(b => b.addEventListener("click", () => {
+        n.appareils = n.appareils || {};
+        const id = b.dataset.id, v = Math.max(0, (Number(n.appareils[id]) || 0) + Number(b.dataset.pas));
+        n.appareils[id] = v;
+        recalculer(); panneauGarde();
+        const nb = $("panneau").querySelector(`[data-pas="${b.dataset.pas}"][data-id="${id}"]`) || $("panneau").querySelector(`[data-id="${id}"]`);
+        if (nb) nb.focus();
+      }));
+      el.querySelector("[data-bibli]").addEventListener("click", () => ouvrirBibli(n));
       if (t) lierTroncon(el, t);
     }
     const b = el.querySelector("[data-action=supprimer]");
     if (b) b.addEventListener("click", () => syn.supprimer(sel));
-    CHARTE.poserIcones(el);
+    CHARTE.poserIcones(el); CHARTE.poserAides(el);
   }
+
+  /* ---------------- bibliothèque des appareils (fenêtre) */
+  let bibliNoeud = null;
+  function ouvrirBibli(n) {
+    bibliNoeud = n;
+    rendreBibli();
+    $("dlgAppareils").showModal();
+  }
+  function rendreBibli() {
+    const n = bibliNoeud, app = n.appareils || {}, simp = reseau.parametres.methode === "simplifiee";
+    $("bibliCible").textContent = n.nom || n.id;
+    $("bibliCorps").innerHTML = APPAREILS_SVG.FAMILLES.map(([fam, ids]) => `<section class="stats-groupe"><h3>${esc(fam)}</h3><div class="bibli-grille">` +
+      ids.map(id => D.APPAREILS.find(a => a.id === id)).filter(Boolean).map(a => {
+        const v = Number(app[a.id]) || 0;
+        return `<div class="app-carte${v ? " pris" : ""}">
+          <button type="button" class="app-choix" data-plus-bibli="${a.id}" title="Ajouter : ${esc(a.nom)}">
+            <span class="app-ico">${APPAREILS_SVG.svg(a.id, 40)}</span><span class="app-carte-nom">${esc(a.nom)}</span>
+            <span class="app-carte-det">${fmt(a.q, 2)} l/s${simp && a.lu ? ", " + a.lu + " Lu" : ""}</span></button>
+          ${v ? `<span class="app-nb" aria-label="${v} dans ce logement">${v}</span><button type="button" class="app-moins" data-moins-bibli="${a.id}" aria-label="Un ${esc(a.nom)} de moins" title="En retirer un">${CHARTE.ico("moins", 12)}</button>` : ""}
+        </div>`;
+      }).join("") + `</div></section>`).join("");
+  }
+  function pasBibli(id, pas) {
+    const n = bibliNoeud;
+    n.appareils = n.appareils || {};
+    n.appareils[id] = Math.max(0, (Number(n.appareils[id]) || 0) + pas);
+    recalculer(); rendreBibli(); panneauGarde();
+    const b = $("bibliCorps").querySelector(`[data-plus-bibli="${id}"]`); if (b) b.focus();
+  }
+  $("bibliCorps").addEventListener("click", e => {
+    const p = e.target.closest("[data-plus-bibli]"), m = e.target.closest("[data-moins-bibli]");
+    if (p) pasBibli(p.dataset.plusBibli, 1); else if (m) pasBibli(m.dataset.moinsBibli, -1);
+  });
+  $("btnBibliFermer").addEventListener("click", () => $("dlgAppareils").close());
+  $("btnBibliFin").addEventListener("click", () => $("dlgAppareils").close());
+
+  // Redessine le panneau sans perdre l'endroit où l'on était dans la colonne
+  function panneauGarde() { const el = $("panneau"), y = el.scrollTop; panneau(); el.scrollTop = y; }
 
   function lierTroncon(el, t) {
     el.querySelectorAll("[data-t]").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -283,7 +361,7 @@
       ["Vitesse", `${fmt(x.v, 2)} m/s`],
       ["Perte de charge", `${fmt(x.j, 0)} Pa/m, ${fmt(x.dp / 100, 0)} mbar sur le tronçon`]
     ];
-    div.innerHTML = `<table class="res">${lignes.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
+    div.innerHTML = `<dl class="det">${lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`;
   }
 
   /* ---------------- paramètres et niveaux */
@@ -463,6 +541,7 @@
       return [g.nom, (p.etages[g.etage] || {}).nom || "", fmt(x.z, 1), fmt(x.p, 2), fmt(x.pStat, 2), ctl.join(", ")];
     });
     n.tableau(["Logement ou local", "Niveau", "Altitude (m)", "P pointe (bar)", "P statique (bar)", "Contrôle (§ 3.1)"], lignesN, { droite: [2, 3, 4], largeurs: [22, 12, 13, 15, 15, 23] });
+    BILAN.note(n, r.critique, { vrd: false, nom: nomNoeud });
     const al = [...r.erreurs, ...r.alertes.map(x => x.texte)];
     if (al.length) n.encadre(al.join(" "), "Points d'attention", "info");
 
@@ -533,6 +612,10 @@
     methode: { titre: "Méthode", texte: "<p><b>Générale</b> (§ 3.2) : débits du tableau 1, simultanéité y = 0,8/√(x - 1) des parties collectives, diamètres à la vitesse du § 3.1 ; figure 1 pour un logement seul.</p><p><b>Simplifiée</b> (§ 3.3) : unités de charge du tableau 3 et diamètres lus dans le tableau du matériau. Exclue si une utilisation dure plus de 15 min (§ 3.3.1).</p>" },
     pmin: { titre: "Pression à l'heure de pointe", texte: "<p>Pression disponible au compteur pendant la pointe de consommation, donnée par le distributeur d'eau. C'est d'elle que partent les pressions calculées à chaque logement.</p>" },
     pstat: { titre: "Pression statique", texte: "<p>Pression au compteur sans puisage. Elle sert au contrôle des 4 bar du § 3.1 : au-delà, un réducteur de pression est à prévoir.</p>" },
+    emplacement: { titre: "Emplacement du tronçon", texte: "<p>Vitesse de calcul de la méthode générale (§ 3.1) : 2 m/s en distribution, 1,5 m/s en colonne montante.</p>" },
+    hauteur: { titre: "Hauteur", texte: "<p>Hauteur du point au-dessus du plancher de son niveau, en mètres. Elle compte dans le dénivelé depuis le compteur.</p>" },
+    nombre: { titre: "Nombre", texte: "<p>Logements ou groupes identiques desservis depuis ce point : les appareils saisis sont multipliés par ce nombre.</p>" },
+    logement: { titre: "Entrée de logement", texte: "<p>En habitation collective, la pression à l'entrée de chaque logement doit atteindre 1 bar au moins (§ 3.1). Cocher pour que ce contrôle s'applique à ce point.</p>" },
     singulieres: { titre: "Pertes singulières", texte: "<p>Pertes des coudes, tés et robinets, en pourcentage des pertes linéaires. Le NF DTU 60.11 P1-1 n'en fixe pas la valeur : c'est un choix du projeteur, repris comme hypothèse dans la note.</p>" }
   };
 

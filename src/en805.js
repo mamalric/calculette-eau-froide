@@ -121,7 +121,7 @@
       if (t.diForce) choix = tubes.find(c => c.di === Number(t.diForce)) || choix;
       if (!choix) { alerte("haute", `Tronçon ${t.id} : aucun tube ${MATERIAUX[mat].nom} de la liste ne tient ${vMax} m/s pour ${fmt(q, 2)} l/s.`, t.id); res.troncons[t.id] = r; continue; }
       const h = perte(q, choix.di, longueur, k);
-      Object.assign(r, { tube: choix.tube, di: choix.di, v: h.v, re: h.re, lambda: h.lambda, j: h.j, dp: h.dp * (1 + sing), force: !!t.diForce });
+      Object.assign(r, { tube: choix.tube, di: choix.di, v: h.v, re: h.re, lambda: h.lambda, j: h.j, dpLin: h.dp, dpSing: h.dp * sing, dp: h.dp * (1 + sing), force: !!t.diForce });
       if (h.v > V_EXCEPTION) alerte("haute", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, au-delà des 3,5 m/s admis seulement dans des circonstances particulières (NF EN 805, A.10).`, t.id);
       else if (h.v > V_MAX) alerte("moyenne", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, au-delà de la plage de 0,5 à 2,0 m/s (NF EN 805, A.10).`, t.id);
       else if (h.v < V_MIN) alerte("moyenne", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, sous 0,5 m/s : risque de stagnation (NF EN 805, § 7.3.4 et A.10).`, t.id);
@@ -137,7 +137,7 @@
       const amont = res.noeuds[t.de], r = res.troncons[t.id];
       const z = altitude(parId[id]);
       const dz = (z - amont.z) * RHO * G / 1e5;
-      res.noeuds[id] = { p: amont.p - dz - (r && r.dp ? r.dp / 1e5 : 0), pStat: amont.pStat - dz, z };
+      res.noeuds[id] = { p: amont.p - dz - (r && r.dp ? r.dp / 1e5 : 0), pStat: amont.pStat - dz, z, dz };
     }
 
     // Surpresseur (NF EN 806-2, § 15.2.1 et 15.3.4) : au noeud qui le porte, ou au branchement.
@@ -181,8 +181,37 @@
       const rn = res.noeuds[id], pFinal = rn.pAvecSurp != null ? rn.pAvecSurp : rn.p;
       if (pFinal + 1e-9 < (Number(n.pRequise) || 0)) alerte("haute", `${n.nom} : ${fmt(pFinal, 2)} bar livrés pour ${fmt(n.pRequise, 2)} bar demandés.`, id);
     }
+    // Point le plus défavorisé : le bâtiment au plus grand manque de pression (ou à la plus faible marge), et son chemin.
+    let crit = null, marge = null;
+    for (const id of ordre) {
+      const n = parId[id];
+      if (n.type !== "groupe" || !res.noeuds[id]) continue;
+      const m = res.noeuds[id].p - (Number(n.pRequise) || 0);
+      if (crit == null || m < marge) { crit = id; marge = m; }
+    }
+    if (crit) {
+      const c = chemin(res, tronconVers, crit), rn = res.noeuds[crit];
+      Object.assign(c, { pBranchement: Number(p.pMin) || 0, compteur: Number(p.pCompteur) || 0, appareils: Number(p.pAppareils) || 0,
+        pDepart, p: rn.p, seuil: Number(parId[crit].pRequise) || 0, surpression: rn.pAvecSurp != null ? s.dp : 0 });
+      res.critique = c;
+    }
     if (k === 0) alerte("moyenne", "Rugosité nulle : la NF EN 805 demande une rugosité de calcul k1 ou k2 (§ 7.3.3).");
     return res;
+  }
+
+  /* Chemin du point d'alimentation au noeud cible : une étape par tronçon, avec la perte linéaire,
+     la perte singulière et le dénivelé en bar, et la pression en aval. */
+  function chemin(res, tronconVers, cible) {
+    const etapes = [];
+    let id = cible;
+    while (tronconVers[id]) {
+      const t = tronconVers[id], r = res.troncons[t.id] || {}, rn = res.noeuds[id];
+      etapes.unshift({ troncon: t.id, de: t.de, vers: t.vers, q: r.q, tube: r.tube, di: r.di, v: r.v, longueur: r.longueur,
+        lin: (r.dpLin || 0) / 1e5, sing: (r.dpSing || 0) / 1e5, dz: rn.dz || 0, p: rn.p });
+      id = t.de;
+    }
+    const tot = k => etapes.reduce((s, e) => s + e[k], 0);
+    return { noeud: cible, depart: id, etapes, lin: tot("lin"), sing: tot("sing"), dz: tot("dz"), longueur: tot("longueur") };
   }
 
   function fmt(x, d) {
@@ -190,7 +219,7 @@
     return Number(x).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  const API = { NU, V_MIN, V_MAX, V_EXCEPTION, MATERIAUX, vitesse, lambda, perte, calculer, fmt };
+  const API = { NU, V_MIN, V_MAX, V_EXCEPTION, MATERIAUX, vitesse, lambda, perte, calculer, chemin, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else racine.EN805 = API;
 })(this);

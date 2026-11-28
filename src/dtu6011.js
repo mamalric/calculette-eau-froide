@@ -332,7 +332,9 @@
         r.tube = choix.tube; r.di = choix.di;
         r.v = vitesse(d.q, choix.di);
         r.j = jEauFroide(r.v, choix.di);
-        r.dp = r.j * longueur * (1 + (Number(p.singulieres) || 0) / 100);
+        r.dpLin = r.j * longueur;
+        r.dpSing = r.dpLin * (Number(p.singulieres) || 0) / 100;
+        r.dp = r.dpLin + r.dpSing;
         if (r.v > V_LIMITE) alerte("haute", `Tronçon ${t.id} : vitesse ${fmt(r.v, 2)} m/s, au-delà de 2 m/s majorés de 10 % (§ 3.1).`, t.id);
       }
       res.troncons[t.id] = r;
@@ -352,7 +354,7 @@
       const z = altitude(reseau, n);
       const dz = (z - amont.z) * RHO_G / 1e5;
       const pertes = r && r.dp ? r.dp / 1e5 : 0;
-      res.noeuds[id] = { p: amont.p - dz - pertes, pStat: amont.pStat - dz, z };
+      res.noeuds[id] = { p: amont.p - dz - pertes, pStat: amont.pStat - dz, z, dz };
     }
     for (const id of a.ordre) {
       const n = a.parId[id], rn = res.noeuds[id];
@@ -360,6 +362,17 @@
       if (rn.pStat > P_STAT_MAX) alerte("moyenne", `${n.nom} : pression statique ${fmt(rn.pStat, 2)} bar, au-delà de 4 bar : réducteur de pression à prévoir (§ 3.1).`, id);
       if (n.logement && p.usage === "habitation" && rn.p < P_LOGEMENT_MIN)
         alerte("haute", `${n.nom} : ${fmt(rn.p, 2)} bar à l'entrée du logement, sous le minimum de 1 bar (§ 3.1).`, id);
+    }
+
+    // Point le plus défavorisé : le groupe d'appareils à la pression la plus basse, et son chemin.
+    let crit = null;
+    for (const id of a.ordre) if (a.parId[id].type === "groupe" && res.noeuds[id] && (crit == null || res.noeuds[id].p < res.noeuds[crit].p)) crit = id;
+    if (crit) {
+      const n = a.parId[crit];
+      res.critique = chemin(res, a.tronconVers, crit);
+      res.critique.pDepart = res.noeuds[src.id].p;
+      res.critique.p = res.noeuds[crit].p;
+      res.critique.seuil = n.logement && p.usage === "habitation" ? P_LOGEMENT_MIN : null;
     }
 
     // Débit de pointe au point d'alimentation : premier tronçon (ou somme s'il en part plusieurs).
@@ -371,6 +384,21 @@
     return res;
   }
 
+  /* Chemin du point d'alimentation au noeud cible : une étape par tronçon, avec la perte linéaire,
+     la perte singulière et le dénivelé en bar, et la pression en aval. */
+  function chemin(res, tronconVers, cible) {
+    const etapes = [];
+    let id = cible;
+    while (tronconVers[id]) {
+      const t = tronconVers[id], r = res.troncons[t.id] || {}, rn = res.noeuds[id];
+      etapes.unshift({ troncon: t.id, de: t.de, vers: t.vers, q: r.q, tube: r.tube, di: r.di, v: r.v, longueur: r.longueur,
+        lin: (r.dpLin || 0) / 1e5, sing: (r.dpSing || 0) / 1e5, dz: rn.dz || 0, p: rn.p });
+      id = t.de;
+    }
+    const tot = k => etapes.reduce((s, e) => s + e[k], 0);
+    return { noeud: cible, depart: id, etapes, lin: tot("lin"), sing: tot("sing"), dz: tot("dz"), longueur: tot("longueur") };
+  }
+
   function fmt(x, d) {
     if (x == null || !isFinite(x)) return "-";
     return x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -378,7 +406,7 @@
 
   const API = { SOURCE, APPAREILS, APP, MATERIAUX, V_CALCUL, V_LIMITE, P_STAT_MAX, P_LOGEMENT_MIN,
     chassesSimultanees, simultaneite, diametreFigure1, catalogue, colonneSimplifiee, jEauFroide,
-    vitesse, debitGeneral, arbre, calculer, altitude, fmt };
+    vitesse, debitGeneral, arbre, calculer, altitude, chemin, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else racine.DTU6011 = API;
 })(this);

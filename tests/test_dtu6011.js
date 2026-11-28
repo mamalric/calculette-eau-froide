@@ -77,6 +77,16 @@ test("réseau générale : débits, pressions, alertes", () => {
   assert.ok(r.alertes.some(a => /réducteur/.test(a.texte))); // 4,5 bar au RDC... au R+1 4,2 bar
   assert.ok(r.source.q > 0);
 });
+test("chemin critique : somme des pertes = écart de pression", () => {
+  const r = D.calculer(reseauType("generale"));
+  const c = r.critique;
+  assert.ok(c && c.etapes.length > 0);
+  // le point critique est le groupe à la pression la plus basse
+  for (const [id, x] of Object.entries(r.noeuds)) if (id === "L1" || id === "L2") assert.ok(c.p <= x.p + 1e-12);
+  proche(c.pDepart - c.lin - c.sing - c.dz, c.p, 1e-9);
+  proche(c.etapes[c.etapes.length - 1].p, c.p, 1e-12);
+  assert.strictEqual(c.etapes[0].de, "S");
+});
 test("réseau simplifiée", () => {
   const r = D.calculer(reseauType("simplifiee"));
   assert.ok(r.troncons.T1.tube);

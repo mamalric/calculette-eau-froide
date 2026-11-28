@@ -121,7 +121,7 @@
    "texte": [
     "vitesse, pertes, point défavorisé"
    ],
-   "note": ""
+   "note": "bilan au point le plus défavorisé"
   },
   {
    "id": "b5",
@@ -173,7 +173,7 @@
    "texte": [
     "Colebrook, singulières, compteur"
    ],
-   "note": ""
+   "note": "bilan au point le plus défavorisé"
   },
   {
    "id": "v4",

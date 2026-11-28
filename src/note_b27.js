@@ -214,6 +214,9 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
 text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
   function copieSynoptique(svgEl) {
     const c = svgEl.cloneNode(true);
+    // Un synoptique dans un onglet caché ne se mesure pas (getBBox nul) : le montrer hors de l'écran le temps de la mesure
+    const cache = svgEl.closest("[hidden]"), styleAvant = cache ? cache.getAttribute("style") : null;
+    if (cache) { cache.hidden = false; cache.style.position = "absolute"; cache.style.left = "-99999px"; cache.style.visibility = "hidden"; }
     // cadrage serré sur le dessin, sans la marge de l'écran
     try {
       const b = svgEl.querySelector(".troncons").getBBox(), g = svgEl.querySelector(".noeuds").getBBox();
@@ -228,8 +231,9 @@ text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
         c.querySelectorAll(".niveau-nom").forEach(t => t.setAttribute("x", x0 + 6));
       }
     } catch (e) { /* on garde la vue de l'écran */ }
+    finally { if (cache) { cache.hidden = true; if (styleAvant == null) cache.removeAttribute("style"); else cache.setAttribute("style", styleAvant); } }
     c.removeAttribute("id"); c.removeAttribute("tabindex"); c.removeAttribute("data-mode");
-    c.querySelectorAll(".choisi,.depart").forEach(e => e.classList.remove("choisi", "depart"));
+    c.querySelectorAll(".choisi,.depart,.critique").forEach(e => e.classList.remove("choisi", "depart", "critique"));
     c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     c.insertAdjacentHTML("afterbegin", STYLE_SYN);
     return c.outerHTML;

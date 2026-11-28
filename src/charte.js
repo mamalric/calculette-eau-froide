@@ -220,5 +220,11 @@
     el.innerHTML = pastilles.map(p => `<button type="button" class="resume-pastille ${p.etat}" data-aller="${p.onglet || "resultats"}" title="${esc(p.titre || "")}">${ico(p.ico || "info", 13)}${esc(p.texte)}</button>`).join("");
   }
 
+  // Hauteur de l'en-tête collant, pour les panneaux qui restent à l'écran
+  function mesurerEntete() { const h = document.querySelector("header"); if (h) document.documentElement.style.setProperty("--haut-entete", (getComputedStyle(h).position === "sticky" ? h.offsetHeight : 0) + "px"); }
+  window.addEventListener("resize", mesurerEntete);
+  document.addEventListener("DOMContentLoaded", mesurerEntete);
+  mesurerEntete();
+
   racine.CHARTE = { ico, poserIcones, initTheme, initOnglets, montrerOnglet, initAide, poserAides, fermerAide, initModales, message, resume, esc };
 })(this);

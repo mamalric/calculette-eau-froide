@@ -60,6 +60,8 @@
       if (!r || r.vide) return { lignes: [t.id], niveau: null };
       return { lignes: [`${t.id}  ${r.tube || "hors liste"}`, `${fmt(r.q, 2)} l/s  ${fmt(r.v, 2)} m/s`], niveau: alerteDe(t.id) || "ok" };
     },
+    critique: () => montrerCritique && resultat && resultat.critique
+      ? { troncons: new Set(resultat.critique.etapes.map(e => e.troncon)), noeud: resultat.critique.noeud } : null,
     etatNoeud: n => {
       const r = resultat && resultat.noeuds[n.id];
       if (!r) return null;
@@ -142,17 +144,37 @@
       if (E.MATERIAUX[m] && !E.MATERIAUX[m].verifie) hyp.push(`${E.MATERIAUX[m].nom} : diamètre intérieur estimé avec une épaisseur DE / SDR, la NF EN 12201-2 n'étant pas disponible : à recaler sur la fiche du fabricant.`);
       if (m === "fonte") hyp.push("Fonte : diamètre intérieur estimé avec l'épaisseur minimale de paroi et le mortier nominal (NF EN 545, tableaux 9 et 16) : à recaler sur la fiche du fabricant.");
     }
+    $("bilan").innerHTML = BILAN.html(r.critique, { vrd: true, nom: nomNoeud, ico: CHARTE.ico });
     $("hypotheses").innerHTML = hyp.map(t => `<li>${esc(t)}</li>`).join("");
   }
+  /* ---------------- chemin critique : surlignage sur le synoptique, bascule, bilan */
+  let montrerCritique = true;
+  try { montrerCritique = localStorage.getItem("calculette_ef_critique") !== "0"; } catch (e) { /* rien */ }
+  $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
+  $("bCritique").addEventListener("click", () => {
+    montrerCritique = !montrerCritique;
+    $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
+    try { localStorage.setItem("calculette_ef_critique", montrerCritique ? "1" : "0"); } catch (e) { /* rien */ }
+    syn.dessiner();
+  });
+  $("bVoirCritique").addEventListener("click", () => {
+    if (!montrerCritique) $("bCritique").click();
+    CHARTE.montrerOnglet("reseau");
+  });
+  $("bilan").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-t]");
+    if (tr) { syn.selectionner({ type: "troncon", id: tr.dataset.t }); CHARTE.montrerOnglet("reseau"); }
+  });
   for (const tab of ["tabTroncons", "tabNoeuds"]) $(tab).addEventListener("click", e => {
     const tr = e.target.closest("tr[data-t], tr[data-n]");
     if (tr) syn.selectionner(tr.dataset.t ? { type: "troncon", id: tr.dataset.t } : { type: "noeud", id: tr.dataset.n });
   });
 
   /* ---------------- panneau */
-  function champ(lib, html, aide) {
+  /* Champ du panneau de sélection, à la charte (.fld) ; l'explication passe dans une bulle (i). */
+  function champ(lib, html, aide, pleine) {
     html = html.replace(/^<(input|select)/, `<$1 aria-label="${esc(lib)}"`);
-    return `<div class="champ"><label>${lib}</label>${html}${aide ? `<div class="aide">${aide}</div>` : ""}</div>`;
+    return `<div class="fld${pleine ? " pleine" : ""}"><span class="intitule"${aide ? ` data-aide="${aide}"` : ""}>${lib}</span>${html}</div>`;
   }
   function optionsMateriau(val, defaut) {
     let h = defaut ? `<option value="">Par défaut (${esc(E.MATERIAUX[reseau.parametres.materiau].nom)})</option>` : "";
@@ -163,12 +185,12 @@
     const mat = t.materiau || reseau.parametres.materiau;
     let tubes = `<option value="">Automatique</option>`;
     for (const c of E.MATERIAUX[mat].tubes) tubes += `<option value="${c.di}" ${Number(t.diForce) === c.di ? "selected" : ""}>${esc(c.tube)} (di ${fmt(c.di, 1)})</option>`;
-    return `<h3>Tronçon ${esc(t.id)} <span style="text-transform:none;letter-spacing:0;font-weight:400">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h3>` +
+    return `<section class="sel-bloc"><h3>Tronçon ${esc(t.id)} <span class="sel-de">${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))}</span></h3><div class="grid2">` +
       champ("Longueur (m)", `<input type="number" min="0" step="1" data-t="longueur" value="${t.longueur ?? ""}">`) +
-      champ("Matériau", `<select data-t="materiau">${optionsMateriau(t.materiau || "", true)}</select>`) +
-      champ("Diamètre", `<select data-t="diForce">${tubes}</select>`) +
-      champ("Débit imposé (l/s)", `<input type="number" min="0" step="0.05" data-t="debitForce" value="${t.debitForce || ""}" placeholder="somme aval">`, "Vide : somme des débits de pointe des bâtiments en aval.") +
-      `<div id="selRes"></div>`;
+      champ("Débit imposé (l/s)", `<input type="number" min="0" step="0.05" data-t="debitForce" value="${t.debitForce || ""}" placeholder="somme aval">`, "debitForce") +
+      champ("Matériau", `<select data-t="materiau">${optionsMateriau(t.materiau || "", true)}</select>`, null, true) +
+      champ("Diamètre", `<select data-t="diForce">${tubes}</select>`, null, true) +
+      `</div><div id="selRes"></div></section>`;
   }
   function panneau() {
     const el = $("panneau"), sel = syn.sel;
@@ -180,22 +202,24 @@
     if (sel.type === "troncon") {
       const t = reseau.troncons.find(x => x.id === sel.id);
       if (!t) { syn.sel = null; return panneau(); }
-      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
+      el.innerHTML = blocTroncon(t) + `<button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
       lierTroncon(el, t);
     } else {
       const n = reseau.noeuds.find(x => x.id === sel.id);
       if (!n) { syn.sel = null; return panneau(); }
-      let h = `<h3>${n.type === "source" ? "Branchement" : n.type === "groupe" ? "Bâtiment livré" : "Nœud"}</h3>` +
-        champ("Nom", `<input data-n="nom" value="${esc(n.nom || "")}">`) +
-        champ("Cote (m)", `<input type="number" step="0.05" data-n="hauteur" value="${n.hauteur ?? 0}">`, n.type === "groupe" ? "Cote du point de livraison (pénétration ou compteur du bâtiment)." : "Cote de la génératrice ou du terrain, la même référence partout.");
-      if (n.type === "groupe") h +=
-        champ("Débit de pointe (l/s)", `<input type="number" min="0" step="0.01" data-n="debit" value="${n.debit ?? 0}">`, "Transmis par le chargé d'affaires CVC (calculette CVC, NF DTU 60.11 P1-1).") +
-        champ("Pression requise (bar)", `<input type="number" min="0" step="0.1" data-n="pRequise" value="${n.pRequise ?? 0}">`, "Pression nécessaire au point de livraison au débit de pointe, donnée par le CVC.");
-      else h += `<label class="case"><input type="checkbox" data-n="surpresseur" ${n.surpresseur ? "checked" : ""}> Le surpresseur est ici</label>`;
+      let h = `<section class="sel-bloc"><h3>${n.type === "source" ? "Branchement" : n.type === "groupe" ? "Bâtiment livré" : "Nœud"}</h3><div class="grid2">` +
+        champ("Nom", `<input type="text" data-n="nom" value="${esc(n.nom || "")}">`, null, true) +
+        champ("Cote (m)", `<input type="number" step="0.05" data-n="hauteur" value="${n.hauteur ?? 0}">`, n.type === "groupe" ? "coteBat" : "cote");
       if (n.type !== "source") h += champ("Type", `<select data-n="type"><option value="groupe" ${n.type === "groupe" ? "selected" : ""}>Bâtiment</option><option value="noeud" ${n.type === "noeud" ? "selected" : ""}>Nœud</option></select>`);
+      if (n.type === "groupe") h +=
+        champ("Débit de pointe (l/s)", `<input type="number" min="0" step="0.01" data-n="debit" value="${n.debit ?? 0}">`, "debit") +
+        champ("Pression requise (bar)", `<input type="number" min="0" step="0.1" data-n="pRequise" value="${n.pRequise ?? 0}">`, "prequise");
+      h += `</div>`;
+      if (n.type !== "groupe") h += `<label class="case" style="margin-top:12px"><input type="checkbox" data-n="surpresseur" ${n.surpresseur ? "checked" : ""}> Le surpresseur est ici</label>`;
+      h += `</section>`;
       const t = reseau.troncons.find(x => x.vers === n.id);
-      if (t) h += `<hr class="sep">` + blocTroncon(t);
-      if (n.type !== "source") h += `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
+      if (t) h += blocTroncon(t);
+      if (n.type !== "source") h += `<button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
       el.innerHTML = h;
       el.querySelectorAll("[data-n]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
         const k = inp.dataset.n;
@@ -209,7 +233,7 @@
     }
     const b = el.querySelector("[data-action=supprimer]");
     if (b) b.addEventListener("click", () => syn.supprimer(sel));
-    CHARTE.poserIcones(el);
+    CHARTE.poserIcones(el); CHARTE.poserAides(el);
   }
   function lierTroncon(el, t) {
     el.querySelectorAll("[data-t]").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -229,7 +253,7 @@
     if (!x || x.vide) { div.innerHTML = `<p class="vide">Pas de débit en aval.</p>`; return; }
     const l = [["Débit", `<b>${fmt(x.q, 2)} l/s</b>`], ["Tube", x.tube ? `<b>${esc(x.tube)}</b>, di ${fmt(x.di, 1)} mm${x.force ? " (imposé)" : ""}` : "hors liste"],
       ["Vitesse", `${fmt(x.v, 2)} m/s`], ["Reynolds, λ", `${fmt(x.re, 0)} ; ${fmt(x.lambda, 4)}`], ["Perte de charge", `${fmt(x.j, 0)} Pa/m, ${fmt(x.dp / 100, 0)} mbar`]];
-    div.innerHTML = `<table class="res">${l.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
+    div.innerHTML = `<dl class="det">${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`;
   }
 
   /* ---------------- paramètres */
@@ -340,6 +364,7 @@
     n.tableau(["Bâtiment", "Requise (bar)", "Sans surpresseur (bar)", "Avec surpresseur (bar)", "Statique maxi (bar)"],
       bats.filter(b => r.noeuds[b.id]).map(b => { const x = r.noeuds[b.id]; return [b.nom, fmt(b.pRequise, 2), fmt(x.p, 2), x.pAvecSurp != null ? fmt(x.pAvecSurp, 2) : "-", fmt(x.pStatSurp != null ? x.pStatSurp : x.pStat, 2)]; }),
       { droite: [1, 2, 3, 4], largeurs: [28, 16, 19, 19, 18], legende: "Pression statique maximale : pression statique du branchement, plus la surpression le cas échéant, moins le dénivelé." });
+    BILAN.note(n, r.critique, { vrd: true, nom: nomNoeud });
 
     n.titre1("Surpresseur");
     if (!s || !s.necessaire) {
@@ -425,6 +450,11 @@
   const AIDES_PAGE = {
     pmin: { titre: "Pression de service minimale", texte: "<p>Pression disponible au branchement au moment de la pointe, donnée par le distributeur d'eau. Elle fixe la surpression nécessaire (NF EN 806-2, § 15.3.4).</p>" },
     rugosite: { titre: "Rugosité de calcul", texte: "<p><b>k2</b> tient compte des raccords et des vannes : 0,1 à 0,4 mm en adduction et conduites principales, 0,4 à 1,0 mm en conduites secondaires (NF EN 805, § 7.3.3 et A.9). Pertes singulières à 0.</p><p><b>k1</b> ne vise que la paroi du tube : ajouter alors les pertes singulières en pourcentage.</p>" },
+    cote: { titre: "Cote", texte: "<p>Cote de la génératrice ou du terrain, dans la même référence pour tout le réseau.</p>" },
+    coteBat: { titre: "Cote du point de livraison", texte: "<p>Cote de la pénétration ou du compteur du bâtiment, dans la même référence que le branchement.</p>" },
+    debit: { titre: "Débit de pointe", texte: "<p>Débit de pointe du bâtiment, transmis par le chargé d'affaires CVC (volet CVC, NF DTU 60.11 P1-1).</p>" },
+    prequise: { titre: "Pression requise", texte: "<p>Pression nécessaire au point de livraison au débit de pointe, donnée par le CVC.</p>" },
+    debitForce: { titre: "Débit imposé", texte: "<p>Vide : le tronçon porte la somme des débits de pointe des bâtiments en aval. Une valeur saisie la remplace.</p>" },
     vitesse: { titre: "Vitesse de choix", texte: "<p>Vitesse visée pour choisir le diamètre de chaque tronçon. La NF EN 805 donne une plage convenable de 0,5 à 2,0 m/s (A.10).</p>" },
     dib: { titre: "Arrivée au surpresseur", texte: "<p>Diamètre intérieur de la conduite qui alimente le surpresseur. Il sert au choix du raccordement : sans réservoir, l'arrêt de toutes les pompes ne doit pas changer la vitesse dans cette conduite de plus de 0,5 m/s (NF EN 806-2, § 15.3.5.2). À 0, le diamètre du tronçon qui arrive au surpresseur est pris.</p>" }
   };

@@ -103,6 +103,7 @@
       });
 
       // Tronçons
+      const crit = this.o.critique ? this.o.critique() : null;
       const gT = el("g", { class: "troncons" }, svg);
       for (const t of res.troncons) {
         const a = this.noeud(t.de), b = this.noeud(t.vers);
@@ -110,7 +111,7 @@
         const d = `M${a.x} ${a.y} H${b.x} V${b.y}`;
         const et = this.o.etiquette ? this.o.etiquette(t) : { lignes: [t.id], niveau: null };
         const choisi = this.sel && this.sel.type === "troncon" && this.sel.id === t.id;
-        const g = el("g", { class: `troncon ${et.niveau || ""} ${choisi ? "choisi" : ""}`, "data-troncon": t.id }, gT);
+        const g = el("g", { class: `troncon ${et.niveau || ""} ${choisi ? "choisi" : ""} ${crit && crit.troncons.has(t.id) ? "critique" : ""}`, "data-troncon": t.id }, gT);
         el("path", { d, class: "trace" }, g);
         el("path", { d, class: "prise" }, g);
         // étiquette au milieu du plus long des deux segments
@@ -140,7 +141,7 @@
       for (const n of res.noeuds) {
         const choisi = this.sel && this.sel.type === "noeud" && this.sel.id === n.id;
         const etat = this.o.etatNoeud ? this.o.etatNoeud(n) : null;
-        const g = el("g", { class: `noeud type-${n.type} ${choisi ? "choisi" : ""} ${this.depart === n.id ? "depart" : ""} ${etat && etat.niveau ? etat.niveau : ""}`,
+        const g = el("g", { class: `noeud type-${n.type} ${choisi ? "choisi" : ""} ${this.depart === n.id ? "depart" : ""} ${etat && etat.niveau ? etat.niveau : ""} ${crit && crit.noeud === n.id ? "critique" : ""}`,
                             "data-noeud": n.id, transform: `translate(${n.x} ${n.y})` }, gG);
         if (n.type === "source") {
           el("rect", { x: -13, y: -13, width: 26, height: 26, rx: 4, class: "forme" }, g);

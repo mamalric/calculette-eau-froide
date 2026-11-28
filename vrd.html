@@ -27,7 +27,7 @@
 <link rel="icon" href="favicon.ico?v=1" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
 <meta name="theme-color" content="#7da32f">
-<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/style.css?v=8">
 <script>try{var t=localStorage.getItem('calculette_ef_theme');document.documentElement.dataset.theme=t||'light';}catch(e){}</script>
 </head>
 <body>
@@ -137,6 +137,7 @@
                 <button type="button" data-mode="noeud" title="Clic dans le vide : pose un té, un regard ou un coude">Nœud</button>
                 <button type="button" data-mode="relier" title="Cliquer le départ puis l'arrivée">Relier</button>
               </div>
+              <button type="button" class="btn sec petit" id="bCritique" aria-pressed="true" data-ico="jauge" title="Montrer ou cacher le chemin jusqu'au point le plus défavorisé">Chemin critique</button>
               <span class="aide" id="aideMode"></span>
             </div>
             <svg id="synoptique" aria-label="Synoptique du réseau enterré"></svg>
@@ -166,6 +167,10 @@
       <div class="body"><div id="surpresseur"></div></div>
     </div>
     <div class="panel">
+      <h2 data-ico="jauge">Bilan de pression au point le plus défavorisé<span class="droite"><button type="button" class="btn sec petit" data-aller="reseau" id="bVoirCritique" data-ico="reseau">Voir sur le synoptique</button></span></h2>
+      <div class="body" id="bilan"></div>
+    </div>
+    <div class="panel">
       <h2 data-ico="tuyau">Tronçons</h2>
       <div class="body"><div class="tableau"><table class="res" id="tabTroncons"></table></div></div>
     </div>
@@ -184,11 +189,12 @@
   <div class="noprint">Tout le calcul se fait dans le navigateur : rien n'est envoyé ni conservé ailleurs, hormis le dernier réseau et le choix du thème, gardés dans ce navigateur.</div>
 </footer>
 
-<script src="src/charte.js"></script>
-<script src="src/en805.js"></script>
-<script src="src/synoptique.js"></script>
-<script src="src/charte_b27.js"></script>
-<script src="src/note_b27.js"></script>
-<script src="src/vrd.js"></script>
+<script src="src/charte.js?v=8"></script>
+<script src="src/en805.js?v=8"></script>
+<script src="src/synoptique.js?v=8"></script>
+<script src="src/charte_b27.js?v=8"></script>
+<script src="src/bilan.js?v=8"></script>
+<script src="src/note_b27.js?v=8"></script>
+<script src="src/vrd.js?v=8"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@
 <link rel="icon" href="favicon.ico?v=1" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
 <meta name="theme-color" content="#7da32f">
-<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/style.css?v=8">
 <script>try{var t=localStorage.getItem('calculette_ef_theme');document.documentElement.dataset.theme=t||'light';}catch(e){}</script>
 </head>
 <body>
@@ -81,6 +81,19 @@
   </div>
 </dialog>
 
+<dialog id="dlgAppareils" class="modale noprint" aria-labelledby="dlgAppareilsTitre">
+  <div class="modale-tete">
+    <h2 id="dlgAppareilsTitre" data-ico="plus" data-ico-taille="15">Appareils de <span id="bibliCible"></span></h2>
+    <span class="espace"></span>
+    <button type="button" class="btn petit" id="btnBibliFin">Terminé</button>
+    <button type="button" class="bouton-icone" id="btnBibliFermer" data-ico="fermer" aria-label="Fermer"></button>
+  </div>
+  <div class="modale-corps">
+    <p class="hint" style="margin:0 0 14px">Un clic sur un appareil l'ajoute au logement ; le petit bouton moins en retire un. Le calcul suit en direct. Débits de base du tableau 1 du NF DTU 60.11 P1-1.</p>
+    <div id="bibliCorps"></div>
+  </div>
+</dialog>
+
 <main class="wrap">
 
   <!-- ===================== Projet et hypothèses ===================== -->
@@ -114,7 +127,7 @@
             </div>
             <hr class="sep">
             <div class="grid3">
-              <div class="fld"><label for="pMin" data-aide="pmin">Pression au compteur à l'heure de pointe</label><div class="ligne"><input id="pMin" type="number" step="0.1" min="0"><span class="unite">bar</span></div></div>
+              <div class="fld"><label for="pMin" data-aide="pmin">Pression en pointe au compteur</label><div class="ligne"><input id="pMin" type="number" step="0.1" min="0"><span class="unite">bar</span></div></div>
               <div class="fld"><label for="pStat" data-aide="pstat">Pression statique au compteur</label><div class="ligne"><input id="pStat" type="number" step="0.1" min="0"><span class="unite">bar</span></div></div>
               <div class="fld"><label for="pSing" data-aide="singulieres">Pertes singulières</label><div class="ligne"><input id="pSing" type="number" step="1" min="0"><span class="unite">%</span></div></div>
             </div>
@@ -145,6 +158,7 @@
                 <button type="button" data-mode="noeud" title="Clic dans le vide : pose un nœud de dérivation (té, pied de colonne...)">Nœud</button>
                 <button type="button" data-mode="relier" title="Cliquer le départ puis l'arrivée">Relier</button>
               </div>
+              <button type="button" class="btn sec petit" id="bCritique" aria-pressed="true" data-ico="jauge" title="Montrer ou cacher le chemin jusqu'au point le plus défavorisé">Chemin critique</button>
               <span class="aide" id="aideMode"></span>
             </div>
             <svg id="synoptique" aria-label="Synoptique du réseau d'eau froide"></svg>
@@ -174,6 +188,10 @@
       </div>
     </div>
     <div class="panel">
+      <h2 data-ico="jauge">Bilan de pression au point le plus défavorisé<span class="droite"><button type="button" class="btn sec petit" data-aller="reseau" id="bVoirCritique" data-ico="reseau">Voir sur le synoptique</button></span></h2>
+      <div class="body" id="bilan"></div>
+    </div>
+    <div class="panel">
       <h2 data-ico="tuyau">Tronçons</h2>
       <div class="body"><div class="tableau"><table class="res" id="tabTroncons"></table></div></div>
     </div>
@@ -192,11 +210,13 @@
   <div class="noprint">Tout le calcul se fait dans le navigateur : rien n'est envoyé ni conservé ailleurs, hormis le dernier réseau et le choix du thème, gardés dans ce navigateur.</div>
 </footer>
 
-<script src="src/charte.js"></script>
-<script src="src/dtu6011.js"></script>
-<script src="src/synoptique.js"></script>
-<script src="src/charte_b27.js"></script>
-<script src="src/note_b27.js"></script>
-<script src="src/cvc.js"></script>
+<script src="src/charte.js?v=8"></script>
+<script src="src/dtu6011.js?v=8"></script>
+<script src="src/appareils_svg.js?v=8"></script>
+<script src="src/synoptique.js?v=8"></script>
+<script src="src/charte_b27.js?v=8"></script>
+<script src="src/bilan.js?v=8"></script>
+<script src="src/note_b27.js?v=8"></script>
+<script src="src/cvc.js?v=8"></script>
 </body>
 </html>
