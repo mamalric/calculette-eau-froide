@@ -299,7 +299,7 @@
    "x": 955.0,
    "y": 1085.0,
    "l": 800.0,
-   "h": 140.0,
+   "h": 160.0,
    "lignes": [
     "1. Deux calculettes, deux tuiles du Hub : chacune sous la responsabilité de son chargé d'affaires.",
     "2. Pas d'Excel à reprendre : on part de la norme.",
@@ -307,7 +307,8 @@
     "4. Surpresseur : point de fonctionnement, réservoir et pompes.",
     "5. Saisie graphique sur synoptique, le même pour le CVC et pour le tracé VRD.",
     "6. Volume du réservoir : aucun texte ne le fixe, à définir avec le fabricant.",
-    "7. Hub : la CVC reprend la carte \"Dimensionnement Eau froide sanitaire\", la VRD en ajoute une."
+    "7. Hub : la CVC reprend la carte \"Dimensionnement Eau froide sanitaire\", la VRD en ajoute une.",
+    "8. Interface : charte commune des outils B27, celle de la Gestion des eaux pluviales."
    ],
    "italique": false
   }

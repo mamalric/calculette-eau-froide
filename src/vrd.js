@@ -5,6 +5,7 @@
   const E = window.EN805, fmt = E.fmt;
   const CLE = "calculette_ef_vrd";
   const $ = id => document.getElementById(id);
+  const message = CHARTE.message;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function vierge() {
@@ -130,11 +131,12 @@
           ? `sans réservoir, <b>${s.pompes}</b> pompes au moins de ${fmt(s.qPompe, 2)} l/s, pour que chaque démarrage ou arrêt change la vitesse d'arrivée de 0,15 m/s au plus (§ 15.3.5.2 a)`
           : "avec réservoir, le nombre de pompes n'est pas fixé par les textes : au choix du fabricant pour la plage de débit (NF EN 805, A.21)"]);
         lignes.push(["Pompe de secours", "doublement à envisager si la continuité de l'alimentation l'exige (NF EN 805, A.21)"]);
-        lignes.push(["Volume du réservoir", "non calculé : ni la NF EN 805, ni la NF EN 806-2, ni les textes de Batipédia ne donnent de méthode (recherche du 2026-11-28) ; à définir avec le fabricant du surpresseur"]);
+        lignes.push(["Volume du réservoir", "non calculé : ni la NF EN 805 ni la NF EN 806-2 ne donnent de méthode ; à définir avec le fabricant du surpresseur"]);
       }
       sp = `<table class="res" id="tabSurp">${lignes.map(([a, b]) => `<tr><td class="g">${a}</td><td class="g" style="white-space:normal">${b}</td></tr>`).join("")}</table>`;
     }
     $("surpresseur").innerHTML = sp;
+    resumer(qTot, s, al);
     const hyp = r.hypotheses.slice();
     for (const m of new Set(reseau.troncons.map(t => t.materiau || reseau.parametres.materiau))) {
       if (E.MATERIAUX[m] && !E.MATERIAUX[m].verifie) hyp.push(`${E.MATERIAUX[m].nom} : diamètre intérieur estimé avec une épaisseur DE / SDR, la NF EN 12201-2 n'étant pas disponible : à recaler sur la fiche du fabricant.`);
@@ -161,7 +163,7 @@
     const mat = t.materiau || reseau.parametres.materiau;
     let tubes = `<option value="">Automatique</option>`;
     for (const c of E.MATERIAUX[mat].tubes) tubes += `<option value="${c.di}" ${Number(t.diForce) === c.di ? "selected" : ""}>${esc(c.tube)} (di ${fmt(c.di, 1)})</option>`;
-    return `<h2>Tronçon ${esc(t.id)} <span class="vide" style="text-transform:none;letter-spacing:0">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h2>` +
+    return `<h3>Tronçon ${esc(t.id)} <span style="text-transform:none;letter-spacing:0;font-weight:400">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h3>` +
       champ("Longueur (m)", `<input type="number" min="0" step="1" data-t="longueur" value="${t.longueur ?? ""}">`) +
       champ("Matériau", `<select data-t="materiau">${optionsMateriau(t.materiau || "", true)}</select>`) +
       champ("Diamètre", `<select data-t="diForce">${tubes}</select>`) +
@@ -171,19 +173,19 @@
   function panneau() {
     const el = $("panneau"), sel = syn.sel;
     if (!sel) {
-      el.innerHTML = `<h2>Sélection</h2><p class="vide">Cliquez un élément du synoptique pour le modifier.</p>
-        <p class="vide">Pour saisir : "+ Bâtiment" puis un clic dans le vide pose un bâtiment relié à l'élément sélectionné (ou au branchement). Saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. "+ Nœud" pose un té ou un regard. Le surpresseur se place sur le branchement ou sur un nœud.</p>`;
+      el.innerHTML = `<p class="vide" style="margin-top:0">Cliquez un élément du synoptique pour le modifier.</p>
+        <p class="vide">Pour saisir : l'outil "Bâtiment" puis un clic dans le vide pose un bâtiment relié à l'élément sélectionné (ou au branchement). Saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. L'outil "Nœud" pose un té ou un regard. Le surpresseur se place sur le branchement ou sur un nœud.</p>`;
       return;
     }
     if (sel.type === "troncon") {
       const t = reseau.troncons.find(x => x.id === sel.id);
       if (!t) { syn.sel = null; return panneau(); }
-      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button class="bouton danger" data-action="supprimer">Supprimer le tronçon</button>`;
+      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
       lierTroncon(el, t);
     } else {
       const n = reseau.noeuds.find(x => x.id === sel.id);
       if (!n) { syn.sel = null; return panneau(); }
-      let h = `<h2>${n.type === "source" ? "Branchement" : n.type === "groupe" ? "Bâtiment livré" : "Nœud"}</h2>` +
+      let h = `<h3>${n.type === "source" ? "Branchement" : n.type === "groupe" ? "Bâtiment livré" : "Nœud"}</h3>` +
         champ("Nom", `<input data-n="nom" value="${esc(n.nom || "")}">`) +
         champ("Cote (m)", `<input type="number" step="0.05" data-n="hauteur" value="${n.hauteur ?? 0}">`, n.type === "groupe" ? "Cote du point de livraison (pénétration ou compteur du bâtiment)." : "Cote de la génératrice ou du terrain, la même référence partout.");
       if (n.type === "groupe") h +=
@@ -193,7 +195,7 @@
       if (n.type !== "source") h += champ("Type", `<select data-n="type"><option value="groupe" ${n.type === "groupe" ? "selected" : ""}>Bâtiment</option><option value="noeud" ${n.type === "noeud" ? "selected" : ""}>Nœud</option></select>`);
       const t = reseau.troncons.find(x => x.vers === n.id);
       if (t) h += `<hr class="sep">` + blocTroncon(t);
-      if (n.type !== "source") h += `<hr class="sep"><button class="bouton danger" data-action="supprimer">Supprimer</button>`;
+      if (n.type !== "source") h += `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
       el.innerHTML = h;
       el.querySelectorAll("[data-n]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
         const k = inp.dataset.n;
@@ -207,6 +209,7 @@
     }
     const b = el.querySelector("[data-action=supprimer]");
     if (b) b.addEventListener("click", () => syn.supprimer(sel));
+    CHARTE.poserIcones(el);
   }
   function lierTroncon(el, t) {
     el.querySelectorAll("[data-t]").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -235,13 +238,11 @@
     const p = reseau.parametres;
     $("pMateriau").innerHTML = optionsMateriau(p.materiau, false);
     for (const [id, k] of Object.entries(lies)) $(id).value = p[k];
-    $("nomProjet").value = reseau.projet || "";
   }
   for (const [id, k] of Object.entries(lies)) $(id).addEventListener(id === "pMateriau" ? "change" : "input", e => {
     reseau.parametres[k] = id === "pMateriau" ? e.target.value : Number(e.target.value) || 0;
     recalculer(); if (id === "pMateriau") panneau();
   });
-  $("nomProjet").addEventListener("input", e => { reseau.projet = e.target.value; memoriser(); });
 
   const AIDES = { selection: "Clic : sélectionner. Glisser : déplacer. Molette : zoom.", groupe: "Clic dans le vide : nouveau bâtiment relié à la sélection.", noeud: "Clic dans le vide : nouveau nœud relié à la sélection.", relier: "Cliquez le départ, puis l'arrivée." };
   function montrerMode(m) {
@@ -250,9 +251,7 @@
   }
   document.querySelectorAll(".outils [data-mode]").forEach(b => b.addEventListener("click", () => { syn.choisirMode(b.dataset.mode); montrerMode(b.dataset.mode); }));
   $("bCadrer").addEventListener("click", () => syn.cadrer());
-  let minuterie = null;
-  function message(t) { const m = $("message"); m.textContent = t; m.classList.add("vu"); clearTimeout(minuterie); minuterie = setTimeout(() => m.classList.remove("vu"), 3200); }
-  function remplacer(r) { reseau = r; syn.sel = null; initAffaire(); parametres(); recalculer(); panneau(); syn.cadrer(); }
+  function remplacer(r) { reseau = r; syn.sel = null; initAffaire(); parametres(); recalculer(); panneau(); if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false; }
   $("bNouveau").addEventListener("click", () => { if (confirm("Effacer le réseau en cours ?")) remplacer(vierge()); });
   $("bExemple").addEventListener("click", () => { if (!reseau.troncons.length || confirm("Remplacer le réseau en cours par l'exemple ?")) remplacer(exemple()); });
   $("bEnregistrer").addEventListener("click", () => {
@@ -268,19 +267,15 @@
     try { const r = JSON.parse(await f.text()); if (!r.parametres || !Array.isArray(r.noeuds)) throw new Error(); delete r.format; remplacer(r); }
     catch (err) { message("Ce fichier n'est pas un réseau de la calculette VRD."); }
   });
-  $("bImprimer").addEventListener("click", () => window.print());
-  $("bTheme").addEventListener("click", () => {
-    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("calculette_ef_theme", t); } catch (e) { /* rien */ }
-  });
 
   /* ---------------- note de calcul */
   const NB = window.NOTE_B27;
   function initAffaire() {
     reseau.affaire = NB.affaireParDefaut(reseau.affaire);
     if (!reseau.affaire.projet && reseau.projet) reseau.affaire.projet = reseau.projet;
-    NB.formulaireAffaire($("formAffaire"), reseau.affaire, memoriser);
+    const change = k => { if (k === "projet") reseau.projet = reseau.affaire.projet; memoriser(); };
+    NB.formulaireAffaire($("formAffaire"), reseau.affaire, change, ["projet", "lieu", "etabli", "indice"]);
+    NB.formulaireAffaire($("formNote"), reseau.affaire, change, ["phase", "numero", "reference", "date", "moa", "moaAdresse", "archi", "archiAdresse", "verifie"]);
   }
   function noteVRD() {
     const r = resultat, p = reseau.parametres, s = r.surpresseur, a = reseau.affaire;
@@ -368,7 +363,79 @@
   }
   $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteVRD(); });
 
+  /* ---------------- charte des outils B27 : pastilles, synthèse, à propos, aides */
+  function resumer(qTot, s, al) {
+    const nH = al.filter(a => a.niveau === "haute").length, nM = al.filter(a => a.niveau === "moyenne").length;
+    const p = [];
+    p.push(qTot ? { etat: "ok", ico: "goutte", texte: `${fmt(qTot, 2)} l/s`, titre: "Somme des débits de pointe des bâtiments" } : { etat: "attente", ico: "goutte", texte: "Débit", titre: "Pas encore de bâtiment", onglet: "reseau" });
+    if (s && reseau.troncons.length) p.push(s.necessaire ? { etat: "ambre", ico: "jauge", texte: `Surpresseur ${fmt(s.hmt, 1)} mCE`, titre: `Surpresseur de ${fmt(s.q, 2)} l/s sous ${fmt(s.dp, 2)} bar` } : { etat: "ok", ico: "jauge", texte: "Sans surpresseur" });
+    if (reseau.troncons.length) p.push(nH ? { etat: "ko", ico: "echec", texte: `${nH} alerte${nH > 1 ? "s" : ""}` } : nM ? { etat: "ambre", ico: "attention", texte: `${nM} point${nM > 1 ? "s" : ""} d'attention` } : { etat: "ok", ico: "succes", texte: "Aucune alerte" });
+    CHARTE.resume(p);
+  }
+
+  function synthese() {
+    const r = resultat, p = reseau.parametres, s = r && r.surpresseur, a = reseau.affaire || {};
+    const bats = reseau.noeuds.filter(n => n.type === "groupe");
+    const L = [];
+    L.push(`Réseau extérieur d'eau potable${a.projet ? " : " + a.projet : ""}${a.lieu ? " (" + a.lieu + ")" : ""}`);
+    L.push(`Calcul selon la NF EN 805 (février 2025), Darcy-Weisbach et Colebrook, rugosité k = ${fmt(p.k, 2)} mm, vitesse de choix ${fmt(p.vMax, 1)} m/s, matériau par défaut ${E.MATERIAUX[p.materiau].nom}.`);
+    L.push(`Branchement : ${fmt(p.pMin, 2)} bar de pression de service minimale, ${fmt(p.pStat, 2)} bar statique, compteur ${fmt(p.pCompteur, 2)} bar, autres appareils ${fmt(p.pAppareils, 2)} bar.`);
+    L.push("");
+    if (!r || !reseau.troncons.length) { L.push("Pas encore de réseau saisi."); return L.join("\n"); }
+    L.push("Tronçons (débit, tube, vitesse) :");
+    for (const t of reseau.troncons) {
+      const x = r.troncons[t.id];
+      if (!x || x.vide) continue;
+      L.push(`- ${t.id}, ${nomNoeud(t.de)} vers ${nomNoeud(t.vers)} : ${fmt(x.q, 2)} l/s, ${x.tube || "hors liste"}, ${fmt(x.v, 2)} m/s`);
+    }
+    L.push("");
+    L.push("Pressions livrées (requise, sans surpresseur, avec surpresseur) :");
+    for (const b of bats) {
+      const x = r.noeuds[b.id];
+      if (x) L.push(`- ${b.nom} : ${fmt(b.pRequise, 2)} bar requis, ${fmt(x.p, 2)} bar sans surpresseur${x.pAvecSurp != null ? ", " + fmt(x.pAvecSurp, 2) + " bar avec" : ""}`);
+    }
+    L.push("");
+    if (s && s.necessaire) L.push(`Surpresseur : ${fmt(s.q, 2)} l/s (${fmt(s.q * 3.6, 2)} m³/h) sous ${fmt(s.hmt, 1)} mCE (${fmt(s.dp, 2)} bar), fixé par ${s.pire} (NF EN 806-2, § 15.3.4).`);
+    else L.push("Pas de surpresseur nécessaire (NF EN 806-2, § 15.2.1).");
+    const al = [...r.erreurs, ...r.alertes.map(x => x.texte)];
+    if (al.length) { L.push(""); L.push("Points d'attention :"); al.forEach(t => L.push("- " + t)); }
+    return L.join("\n");
+  }
+
+  const APROPOS = {
+    versions: [
+      { v: "v1", date: "2026-11-28", titre: "Première version",
+        texte: "Réseau enterré d'eau potable saisi sur le même synoptique que le volet CVC : branchement, nœuds, bâtiments livrés avec leur débit de pointe et la pression qu'ils demandent. Pertes de charge par Darcy-Weisbach et Colebrook, choix des diamètres par matériau, pressions livrées, surpression et point de fonctionnement du surpresseur, choix du raccordement direct ou avec réservoir, note de calcul à la charte B27, synthèse à copier et enregistrement du réseau." }
+    ],
+    outil: [["Domaine", "réseau ramifié d'eau potable, du branchement aux bâtiments ; réseau maillé et défense incendie hors de l'outil"],
+      ["Débits d'entrée", "débits de pointe transmis par le chargé d'affaires CVC (volet CVC de l'outil)"],
+      ["Contrôle du moteur", "node tests/test_en805.js"]],
+    methode: `<p><b>Pertes de charge.</b> Formule de Darcy-Weisbach, coefficient de perte de charge par la formule de Colebrook (NF EN 805, § 7.3.2, formules 1 à 4), viscosité cinématique de l'eau 1,31 × 10<sup>-6</sup> m²/s. Rugosité de calcul k2, raccords et vannes compris, ou k1 majorée des pertes singulières (§ 7.3.3 et A.9).</p>
+      <p><b>Diamètres.</b> Le plus petit tube du matériau qui tient la vitesse de choix au débit du tronçon ; plage convenable de 0,5 à 2,0 m/s (A.10).</p>
+      <p><b>Pressions.</b> Pression livrée = pression de service minimale au branchement, diminuée du compteur, des autres appareils, des pertes de charge et du dénivelé.</p>
+      <p><b>Surpresseur.</b> Surpression = plus grand écart entre la pression requise et la pression livrée sans surpresseur, au bâtiment le plus défavorisé (NF EN 806-2, § 15.2.1 et 15.3.4) ; débit = débit de pointe en aval. Raccordement direct sans réservoir si la vitesse dans la conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque démarrage ou arrêt d'une pompe, ni de plus de 0,5 m/s à l'arrêt de toutes les pompes (§ 15.3.5.2). Volume du réservoir : aucune méthode dans ces textes, à définir avec le fabricant.</p>`,
+    sources: [
+      ["Calcul hydraulique", "NF EN 805 (février 2025), § 7.3.2 (Darcy-Weisbach et Colebrook), § 7.3.3 et A.9 (rugosité k1, k2), § 7.3.4 et A.10 (vitesses), A.21 (pompes de secours)"],
+      ["Viscosité de l'eau", "1,31 × 10⁻⁶ m²/s, valeur du NF DTU 60.11 P3 (août 2013)"],
+      ["Surpression", "NF EN 806-2 (novembre 2005), § 15.2.1, 15.3.4 et 15.3.5 (raccordement direct, § 15.3.5.2 ; indirect, § 15.3.5.3)"],
+      ["Fonte ductile", "NF EN 545 (décembre 2010), tableaux 9 et 16 : épaisseurs de paroi et de revêtement"],
+      ["Polyéthylène", "diamètre intérieur estimé avec une épaisseur DE / SDR, la NF EN 12201-2 n'étant pas disponible : à recaler sur la fiche du fabricant"]
+    ]
+  };
+  const AIDES_PAGE = {
+    pmin: { titre: "Pression de service minimale", texte: "<p>Pression disponible au branchement au moment de la pointe, donnée par le distributeur d'eau. Elle fixe la surpression nécessaire (NF EN 806-2, § 15.3.4).</p>" },
+    rugosite: { titre: "Rugosité de calcul", texte: "<p><b>k2</b> tient compte des raccords et des vannes : 0,1 à 0,4 mm en adduction et conduites principales, 0,4 à 1,0 mm en conduites secondaires (NF EN 805, § 7.3.3 et A.9). Pertes singulières à 0.</p><p><b>k1</b> ne vise que la paroi du tube : ajouter alors les pertes singulières en pourcentage.</p>" },
+    vitesse: { titre: "Vitesse de choix", texte: "<p>Vitesse visée pour choisir le diamètre de chaque tronçon. La NF EN 805 donne une plage convenable de 0,5 à 2,0 m/s (A.10).</p>" },
+    dib: { titre: "Arrivée au surpresseur", texte: "<p>Diamètre intérieur de la conduite qui alimente le surpresseur. Il sert au choix du raccordement : sans réservoir, l'arrêt de toutes les pompes ne doit pas changer la vitesse dans cette conduite de plus de 0,5 m/s (NF EN 806-2, § 15.3.5.2). À 0, le diamètre du tronçon qui arrive au surpresseur est pris.</p>" }
+  };
+
+  /* ---------------- démarrage */
+  CHARTE.poserIcones();
+  CHARTE.initTheme();
+  CHARTE.initAide(AIDES_PAGE);
+  CHARTE.initModales({ apropos: APROPOS, synthese });
   initAffaire();
   parametres(); montrerMode("selection"); recalculer(false); panneau();
-  requestAnimationFrame(() => syn.cadrer());
+  let cadre = false;
+  CHARTE.initOnglets("calculette_ef_vrd_onglet", id => { if (id === "reseau" && !cadre) { cadre = true; requestAnimationFrame(() => syn.cadrer()); } });
 })();

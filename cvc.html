@@ -1,104 +1,198 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Calculette Eau froide CVC</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2320718f'/%3E%3Cpath d='M16 6c-4 5.5-7 9.2-7 12.6A7 7 0 0 0 23 18.6C23 15.2 20 11.5 16 6z' fill='white'/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimensionnement Eau froide sanitaire</title>
+<meta name="description" content="Distribution intérieure d'eau froide sanitaire selon le NF DTU 60.11 P1-1 : débits de pointe, diamètres, vitesses et pressions, du compteur aux appareils, saisis sur un synoptique.">
+
+<!-- Aperçu du lien (Teams, Outlook...) : image matricielle 1200 x 630, pictogramme au centre pour survivre au recadrage carré -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Outils B27">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Dimensionnement Eau froide sanitaire">
+<meta property="og:description" content="Débits de pointe, diamètres et pressions de la distribution intérieure, NF DTU 60.11 P1-1, saisie sur synoptique.">
+<meta property="og:url" content="https://mamalric.github.io/calculette-eau-froide/cvc.html">
+<meta property="og:image" content="https://mamalric.github.io/calculette-eau-froide/apercu.jpg?v=1">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Eau froide sanitaire, un outil B27 : goutte d'eau">
+<meta name="twitter:card" content="summary_large_image">
+
+<!-- Favicon : SVG pour les navigateurs récents, PNG et ICO pour les autres et pour les messageries.
+     Liens versionnés (?v=) : changer le numéro quand le dessin change, les navigateurs gardent l'ancien en cache. -->
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
+<link rel="icon" href="favicon.ico?v=1" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<meta name="theme-color" content="#7da32f">
 <link rel="stylesheet" href="src/style.css">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('calculette_ef_theme')||'light';}catch(e){}</script>
+<script>try{var t=localStorage.getItem('calculette_ef_theme');document.documentElement.dataset.theme=t||'light';}catch(e){}</script>
 </head>
 <body>
+
 <header>
-  <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c-3.5 4.8-6 8-6 11a6 6 0 0 0 12 0c0-3-2.5-6.2-6-11z"/></svg></span>
-  <div>
-    <h1>Calculette Eau froide, CVC</h1>
-    <div class="sub">Distribution intérieure : débits, diamètres et pressions selon le NF DTU 60.11 P1-1 (août 2013)</div>
+  <span class="logo" data-ico="goutte" data-ico-taille="20"></span>
+  <div class="titre">
+    <h1>Dimensionnement Eau froide sanitaire</h1>
+    <span class="sub">Distribution intérieure, du compteur aux appareils, selon le NF DTU 60.11 P1-1 (août 2013)</span>
   </div>
-  <div class="espace"></div>
-  <div class="actions">
-    <input id="nomProjet" class="bouton" style="cursor:text;width:190px" placeholder="Nom de l'affaire" aria-label="Nom de l'affaire">
-    <button class="bouton" id="bExemple" title="Charger un petit collectif d'exemple">Exemple</button>
-    <button class="bouton" id="bNouveau">Nouveau</button>
-    <button class="bouton" id="bOuvrir">Ouvrir</button>
-    <button class="bouton" id="bEnregistrer">Enregistrer</button>
-    <button class="bouton" id="bImprimer">Imprimer</button>
-    <button class="bouton" id="bTheme" title="Thème clair ou sombre" aria-label="Thème clair ou sombre">◐</button>
+  <span class="espace"></span>
+  <div class="actions noprint">
+    <button type="button" class="btn sec" id="bOuvrir" data-ico="ouvrir" title="Ouvrir un réseau enregistré (.json)">Ouvrir</button>
+    <button type="button" class="btn sec" id="bEnregistrer" data-ico="telecharger" title="Enregistrer le réseau dans un fichier .json">Enregistrer</button>
+    <button type="button" class="btn sec" id="btnSynthese" data-ico="copier" title="Synthèse en texte, à coller dans un mail ou une note">Synthèse</button>
+    <button type="button" class="btn sec" id="bNote" data-ico="imprimante" title="Ouvrir la note de calcul à la charte B27, à enregistrer en PDF">Note de calcul</button>
     <input type="file" id="fichier" accept=".json,application/json" hidden>
+    <button type="button" class="bouton-icone" id="btnTheme" aria-label="Changer de thème"></button>
+    <button type="button" class="bouton-icone" id="btnApropos" data-ico="engrenage" aria-label="À propos et sources" title="À propos de l'outil"></button>
   </div>
+  <nav class="onglets noprint" role="tablist" aria-label="Parties du calcul">
+    <button type="button" role="tab" id="tab-projet" data-onglet="projet" aria-controls="onglet-projet" data-ico="dossier">Projet et hypothèses</button>
+    <button type="button" role="tab" id="tab-reseau" data-onglet="reseau" aria-controls="onglet-reseau" data-ico="reseau">Synoptique</button>
+    <button type="button" role="tab" id="tab-resultats" data-onglet="resultats" aria-controls="onglet-resultats" data-ico="tableau">Résultats</button>
+    <span class="espace"></span>
+    <div class="resume" id="resume" aria-live="polite"></div>
+  </nav>
 </header>
 
-<main>
-  <section id="colParam">
-    <div class="carte">
-      <h2>Paramètres</h2>
-      <div class="champ"><label for="pMethode">Méthode</label>
-        <select id="pMethode"><option value="generale">Générale (§ 3.2)</option><option value="simplifiee">Simplifiée (§ 3.3)</option></select>
-        <div class="aide" id="aideMethode"></div></div>
-      <div class="champ"><label for="pMateriau">Matériau par défaut</label><select id="pMateriau"></select></div>
-      <div class="champ"><label for="pUsage">Bâtiment</label>
-        <select id="pUsage"><option value="habitation">Habitation</option><option value="bureaux">Bureaux</option><option value="autre">Autre (hors domaine)</option></select></div>
-      <label class="case noprint"><input type="checkbox" id="pContinu"> Une utilisation dure plus de 15 min (exclut la méthode simplifiée, § 3.3.1)</label>
-      <hr class="sep">
-      <div class="champ"><label for="pMin">Pression au compteur, heure de pointe</label><input id="pMin" type="number" step="0.1" min="0"><div class="aide">bar, pression disponible donnée par le distributeur</div></div>
-      <div class="champ"><label for="pStat">Pression statique au compteur</label><input id="pStat" type="number" step="0.1" min="0"><div class="aide">bar, sans puisage : sert au contrôle des 4 bar (§ 3.1)</div></div>
-      <div class="champ"><label for="pSing">Pertes singulières</label><input id="pSing" type="number" step="1" min="0"><div class="aide">% des pertes linéaires. Le DTU ne fixe pas de valeur : choix du projeteur.</div></div>
-    </div>
-    <div class="carte">
-      <h2>Niveaux</h2>
-      <table class="etages"><tbody id="listeEtages"></tbody></table>
-      <div style="display:flex;gap:6px;margin-top:8px" class="noprint">
-        <button class="bouton" id="bAjoutEtage">+ Niveau</button>
-        <button class="bouton" id="bRetireEtage">- Niveau</button>
+<div id="popAide" popover="auto" role="tooltip"></div>
+
+<dialog id="dlgApropos" class="modale noprint" aria-labelledby="dlgAproposTitre">
+  <div class="modale-tete">
+    <h2 id="dlgAproposTitre" data-ico="engrenage" data-ico-taille="15">À propos de l'outil</h2>
+    <span class="espace"></span>
+    <button type="button" class="bouton-icone" id="btnAproposFermer" data-ico="fermer" aria-label="Fermer"></button>
+  </div>
+  <div class="modale-corps" id="aproposCorps"></div>
+</dialog>
+
+<dialog id="dlgSynthese" class="modale noprint" aria-labelledby="dlgSyntheseTitre">
+  <div class="modale-tete">
+    <h2 id="dlgSyntheseTitre" data-ico="copier" data-ico-taille="15">Synthèse du calcul</h2>
+    <span class="espace"></span>
+    <button type="button" class="btn petit" id="btnCopier" data-ico="copier">Copier</button>
+    <button type="button" class="bouton-icone" id="btnSyntheseFermer" data-ico="fermer" aria-label="Fermer"></button>
+  </div>
+  <div class="modale-corps">
+    <textarea class="synthese" id="txtSynthese" readonly aria-label="Synthèse du calcul"></textarea>
+    <p class="hint">Texte brut, à coller dans un mail ou une note. Les valeurs suivent les saisies en cours.</p>
+  </div>
+</dialog>
+
+<main class="wrap">
+
+  <!-- ===================== Projet et hypothèses ===================== -->
+  <section class="onglet" id="onglet-projet" data-onglet="projet" role="tabpanel" aria-labelledby="tab-projet">
+    <div class="grille">
+      <div>
+        <div class="panel">
+          <h2 data-ico="dossier">Projet<span class="droite"><button type="button" class="btn sec petit" id="bExemple" data-ico="ampoule" title="Charger un petit collectif d'exemple">Exemple</button><button type="button" class="btn sec petit" id="bNouveau" data-ico="nouveau">Nouveau</button></span></h2>
+          <div class="body" id="formAffaire"></div>
+        </div>
+        <div class="panel">
+          <h2 data-ico="imprimante">Cartouche de la note de calcul</h2>
+          <div class="body">
+            <div id="formNote"></div>
+            <p class="hint">La note s'ouvre dans un nouvel onglet, à la charte B27 : page de garde, suivi des révisions, sommaire, synoptique et résultats. Ctrl + P pour l'enregistrer en PDF.</p>
+          </div>
+        </div>
       </div>
-      <div class="vide" style="margin-top:6px">Altitude du plancher en m. Un élément posé dans une bande du synoptique prend ce niveau.</div>
-    </div>
-    <div class="carte noprint">
-      <h2>Note de calcul</h2>
-      <details><summary class="vide" style="cursor:pointer;margin-bottom:8px">Renseignements de l'affaire</summary><div id="formAffaire"></div></details>
-      <button class="bouton primaire" id="bNote" style="margin-top:6px">Ouvrir la note de calcul</button>
-      <div class="vide" style="margin-top:6px">La note s'ouvre dans un nouvel onglet, à la charte B27 ; Ctrl + P pour l'enregistrer en PDF.</div>
+      <div>
+        <div class="panel">
+          <h2 data-ico="reglages">Hypothèses de calcul</h2>
+          <div class="body">
+            <div class="grid2">
+              <div class="fld"><label for="pMethode" data-aide="methode">Méthode</label>
+                <select id="pMethode"><option value="generale">Générale (§ 3.2)</option><option value="simplifiee">Simplifiée (§ 3.3)</option></select></div>
+              <div class="fld"><label for="pUsage">Bâtiment</label>
+                <select id="pUsage"><option value="habitation">Habitation</option><option value="bureaux">Bureaux</option><option value="autre">Autre (hors domaine du DTU)</option></select></div>
+              <p class="hint pleine" id="aideMethode" style="margin:0"></p>
+              <label class="case pleine" style="margin:0"><input type="checkbox" id="pContinu"> Une utilisation dure plus de 15 min (exclut la méthode simplifiée, § 3.3.1)</label>
+              <div class="fld pleine"><label for="pMateriau">Matériau par défaut</label><select id="pMateriau"></select></div>
+            </div>
+            <hr class="sep">
+            <div class="grid3">
+              <div class="fld"><label for="pMin" data-aide="pmin">Pression au compteur à l'heure de pointe</label><div class="ligne"><input id="pMin" type="number" step="0.1" min="0"><span class="unite">bar</span></div></div>
+              <div class="fld"><label for="pStat" data-aide="pstat">Pression statique au compteur</label><div class="ligne"><input id="pStat" type="number" step="0.1" min="0"><span class="unite">bar</span></div></div>
+              <div class="fld"><label for="pSing" data-aide="singulieres">Pertes singulières</label><div class="ligne"><input id="pSing" type="number" step="1" min="0"><span class="unite">%</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 data-ico="couches">Niveaux<span class="droite"><button type="button" class="btn sec petit" id="bAjoutEtage" data-ico="plus">Niveau</button><button type="button" class="btn sec petit" id="bRetireEtage" data-ico="moins">Niveau</button></span></h2>
+          <div class="body">
+            <table class="etages"><thead><tr><th>Niveau</th><th>Altitude (m)</th></tr></thead><tbody id="listeEtages"></tbody></table>
+            <p class="hint">Altitude du plancher. Un élément posé dans une bande du synoptique prend ce niveau.</p>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section id="colCentre">
-    <div class="carte">
-      <div class="outils">
-        <button class="bouton" data-mode="selection" aria-pressed="true" title="Sélectionner, déplacer (touche Échap)">Sélection</button>
-        <button class="bouton" data-mode="groupe" title="Clic dans le vide : pose un logement ou un groupe d'appareils, relié à l'élément sélectionné">+ Logement / appareils</button>
-        <button class="bouton" data-mode="noeud" title="Clic dans le vide : pose un nœud de dérivation (té, pied de colonne...)">+ Nœud</button>
-        <button class="bouton" data-mode="relier" title="Cliquer le départ puis l'arrivée">Relier</button>
-        <button class="bouton" id="bCadrer" title="Voir tout le réseau">Cadrer</button>
-        <span class="aide" id="aideMode"></span>
+  <!-- ===================== Synoptique ===================== -->
+  <section class="onglet" id="onglet-reseau" data-onglet="reseau" role="tabpanel" aria-labelledby="tab-reseau" hidden>
+    <div class="grille synoptique">
+      <div>
+        <div class="panel">
+          <h2 data-ico="reseau">Synoptique du réseau<span class="droite"><button type="button" class="btn sec petit" id="bCadrer" data-ico="cadrer" title="Voir tout le réseau">Cadrer</button></span></h2>
+          <div class="body">
+            <div class="outils">
+              <div class="segments" role="group" aria-label="Outil de saisie">
+                <button type="button" data-mode="selection" aria-pressed="true" title="Sélectionner, déplacer (touche Échap)">Sélection</button>
+                <button type="button" data-mode="groupe" title="Clic dans le vide : pose un logement ou un groupe d'appareils, relié à l'élément sélectionné">Logement ou appareils</button>
+                <button type="button" data-mode="noeud" title="Clic dans le vide : pose un nœud de dérivation (té, pied de colonne...)">Nœud</button>
+                <button type="button" data-mode="relier" title="Cliquer le départ puis l'arrivée">Relier</button>
+              </div>
+              <span class="aide" id="aideMode"></span>
+            </div>
+            <svg id="synoptique" aria-label="Synoptique du réseau d'eau froide"></svg>
+          </div>
+        </div>
       </div>
-      <svg id="synoptique" aria-label="Synoptique du réseau d'eau froide"></svg>
-    </div>
-
-    <div class="carte" id="carteResultats">
-      <h2>Résultats</h2>
-      <div class="chiffres" id="chiffres"></div>
-      <ul class="alertes" id="alertes"></ul>
-      <div class="tableau"><table class="res" id="tabTroncons"></table></div>
-      <h2 style="margin-top:14px">Pressions</h2>
-      <div class="tableau"><table class="res" id="tabNoeuds"></table></div>
-      <ul class="hyp" id="hypotheses"></ul>
-    </div>
-    <div class="carte sources">
-      Valeurs tirées du NF DTU 60.11 P1-1 (août 2013) : débits et diamètres minimaux (tableau 1), coefficients des installations individuelles (tableau 2, figure 1, relevée point par point), simultanéité des parties collectives et robinets de chasse (§ 3.2.2, figure 4), perte de charge de l'eau froide (§ 3.2.1.3, Colebrook approchée, rugosité 0,1 mm), vitesses et pressions (§ 3.1), unités de charge et diamètres de la méthode simplifiée (§ 3.3, tableaux 3 à 11). Le DTU vise les installations intérieures des bâtiments d'habitation et de bureaux (§ 1) ; incendie, adduction et arrosage sont hors de son domaine.
+      <div>
+        <div class="panel">
+          <h2 data-ico="curseur">Sélection</h2>
+          <div class="body" id="panneau"></div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <aside id="colSel">
-    <div class="carte" id="panneau"></div>
-    <div class="carte">
-      <h2>Pour le VRD</h2>
-      <div id="transmission" class="vide"></div>
-      <button class="bouton primaire" id="bCopierVRD" style="margin-top:8px">Copier le débit de pointe</button>
+  <!-- ===================== Résultats ===================== -->
+  <section class="onglet" id="onglet-resultats" data-onglet="resultats" role="tabpanel" aria-labelledby="tab-resultats" hidden>
+    <div class="panel">
+      <h2 data-ico="succes">Synthèse</h2>
+      <div class="body">
+        <div class="chiffres" id="chiffres"></div>
+        <ul class="alertes" id="alertes"></ul>
+        <div class="grid2" style="align-items:end">
+          <p class="hint pleine" id="transmission" style="margin:0"></p>
+          <div><button type="button" class="btn" id="bCopierVRD" data-ico="echange">Copier le débit de pointe pour le VRD</button></div>
+        </div>
+      </div>
     </div>
-  </aside>
+    <div class="panel">
+      <h2 data-ico="tuyau">Tronçons</h2>
+      <div class="body"><div class="tableau"><table class="res" id="tabTroncons"></table></div></div>
+    </div>
+    <div class="panel">
+      <h2 data-ico="jauge">Pressions</h2>
+      <div class="body">
+        <div class="tableau"><table class="res" id="tabNoeuds"></table></div>
+        <ul class="hyp" id="hypotheses"></ul>
+      </div>
+    </div>
+  </section>
 </main>
-<div class="message" id="message" role="status"></div>
 
+<footer class="pied">
+  <div>Outil d'aide au dimensionnement à usage professionnel, qui ne remplace pas le jugement de l'ingénieur. Le NF DTU 60.11 P1-1 vise les installations intérieures des bâtiments d'habitation et de bureaux ; incendie, adduction et arrosage sont hors de son domaine. Méthode et sources : rouage en haut à droite.</div>
+  <div class="noprint">Tout le calcul se fait dans le navigateur : rien n'est envoyé ni conservé ailleurs, hormis le dernier réseau et le choix du thème, gardés dans ce navigateur.</div>
+</footer>
+
+<script src="src/charte.js"></script>
 <script src="src/dtu6011.js"></script>
 <script src="src/synoptique.js"></script>
 <script src="src/charte_b27.js"></script>

@@ -5,6 +5,7 @@
   const D = window.DTU6011, fmt = D.fmt;
   const CLE = "calculette_ef_cvc";
   const $ = id => document.getElementById(id);
+  const message = CHARTE.message;
   const H = Synoptique.HAUTEUR_NIVEAU;
   const yNiv = i => -(i * H + H / 2);
 
@@ -161,6 +162,7 @@
     $("tabNoeuds").innerHTML = g + "</tbody>";
     $("hypotheses").innerHTML = r.hypotheses.map(t => `<li>${esc(t)}</li>`).join("");
 
+    resumer(s, pire, al);
     $("transmission").innerHTML = s
       ? `Débit de pointe à transmettre au chargé d'affaires VRD : <b>${fmt(s.q, 2)} l/s</b> (${fmt(s.q * 3.6, 2)} m³/h), au compteur, pour ${s.x + s.chasses} appareils.`
       : "Le débit de pointe apparaît dès qu'un appareil est relié au compteur.";
@@ -186,7 +188,7 @@
     const mat = t.materiau || reseau.parametres.materiau;
     let tubes = `<option value="">Automatique</option>`;
     for (const c of D.catalogue(mat)) tubes += `<option value="${c.di}" ${Number(t.diForce) === c.di ? "selected" : ""}>${esc(c.tube)} (di ${fmt(c.di, 1)})</option>`;
-    return `<h2>Tronçon ${esc(t.id)} <span class="vide" style="text-transform:none;letter-spacing:0">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h2>` +
+    return `<h3>Tronçon ${esc(t.id)} <span style="text-transform:none;letter-spacing:0;font-weight:400">(${esc(nomNoeud(t.de))} vers ${esc(nomNoeud(t.vers))})</span></h3>` +
       champ("Longueur (m)", `<input type="number" min="0" step="0.5" data-t="longueur" value="${t.longueur ?? ""}">`) +
       champ("Emplacement", `<select data-t="emplacement"><option value="distribution" ${t.emplacement !== "colonne" ? "selected" : ""}>Distribution (2 m/s)</option><option value="colonne" ${t.emplacement === "colonne" ? "selected" : ""}>Colonne montante (1,5 m/s)</option></select>`,
         "Vitesse de calcul de la méthode générale (§ 3.1).") +
@@ -198,25 +200,25 @@
   function panneau() {
     const el = $("panneau"), sel = syn.sel;
     if (!sel) {
-      el.innerHTML = `<h2>Sélection</h2><p class="vide">Cliquez un élément du synoptique pour le modifier.</p>
+      el.innerHTML = `<p class="vide" style="margin-top:0">Cliquez un élément du synoptique pour le modifier.</p>
         <p class="vide">Pour saisir : choisissez "+ Logement / appareils" puis cliquez dans une bande de niveau ; le logement est relié à l'élément sélectionné (ou au compteur). Un nœud sert de té ou de pied de colonne. Glisser un élément le déplace ; glisser le fond déplace la vue ; la molette zoome ; Suppr efface la sélection.</p>`;
       return;
     }
     if (sel.type === "troncon") {
       const t = reseau.troncons.find(x => x.id === sel.id);
       if (!t) { syn.sel = null; return panneau(); }
-      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button class="bouton danger" data-action="supprimer">Supprimer le tronçon</button>`;
+      el.innerHTML = blocTroncon(t) + `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer le tronçon</button>`;
       lierTroncon(el, t);
     } else {
       const n = reseau.noeuds.find(x => x.id === sel.id);
       if (!n) { syn.sel = null; return panneau(); }
       const etages = reseau.parametres.etages.map((e, i) => `<option value="${i}" ${n.etage === i ? "selected" : ""}>${esc(e.nom)}</option>`).join("");
-      let h = `<h2>${n.type === "source" ? "Point d'alimentation" : n.type === "groupe" ? "Logement ou groupe d'appareils" : "Nœud"}</h2>` +
-        champ("Nom", `<input data-n="nom" value="${esc(n.nom || "")}">`);
+      let h = `<h3>${n.type === "source" ? "Point d'alimentation" : n.type === "groupe" ? "Logement ou groupe d'appareils" : "Nœud"}</h3>` +
+        champ("Nom", `<input type="text" data-n="nom" value="${esc(n.nom || "")}">`);
       if (n.type !== "source") h += champ("Type", `<select data-n="type"><option value="groupe" ${n.type === "groupe" ? "selected" : ""}>Groupe d'appareils</option><option value="noeud" ${n.type === "noeud" ? "selected" : ""}>Nœud</option></select>`);
       h += champ("Niveau", `<select data-n="etage">${etages}</select>`) +
         champ("Hauteur sur plancher (m)", `<input type="number" step="0.1" data-n="hauteur" value="${n.hauteur || 0}">`);
-      if (n.type === "source") h += `<p class="vide">Les pressions au compteur se règlent dans les paramètres, à gauche.</p>`;
+      if (n.type === "source") h += `<p class="vide">Les pressions au compteur se règlent dans l'onglet Projet et hypothèses.</p>`;
       if (n.type === "groupe") {
         h += champ("Nombre identiques", `<input type="number" min="1" step="1" data-n="nombre" value="${n.nombre || 1}">`, "Logements identiques desservis depuis ce point.") +
           `<label class="case"><input type="checkbox" data-n="logement" ${n.logement ? "checked" : ""}> Entrée de logement : 1 bar minimum en collectif (§ 3.1)</label>` +
@@ -227,7 +229,7 @@
       }
       const t = reseau.troncons.find(x => x.vers === n.id);
       if (t) h += `<hr class="sep">` + blocTroncon(t);
-      if (n.type !== "source") h += `<hr class="sep"><button class="bouton danger" data-action="supprimer">Supprimer</button>`;
+      if (n.type !== "source") h += `<hr class="sep"><button type="button" class="btn sec petit danger" data-action="supprimer" data-ico="corbeille">Supprimer</button>`;
       el.innerHTML = h;
       el.querySelectorAll("[data-n]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
         const k = inp.dataset.n;
@@ -249,6 +251,7 @@
     }
     const b = el.querySelector("[data-action=supprimer]");
     if (b) b.addEventListener("click", () => syn.supprimer(sel));
+    CHARTE.poserIcones(el);
   }
 
   function lierTroncon(el, t) {
@@ -289,7 +292,6 @@
     $("pMateriau").innerHTML = optionsMateriau(p.materiau, false);
     $("pMethode").value = p.methode; $("pUsage").value = p.usage; $("pContinu").checked = !!p.continu;
     $("pMin").value = p.pMin; $("pStat").value = p.pStat; $("pSing").value = p.singulieres;
-    $("nomProjet").value = reseau.projet || "";
     aideMethode();
     niveaux();
   }
@@ -305,12 +307,11 @@
     recalculer(); panneau();
   });
   $("pContinu").addEventListener("change", e => { reseau.parametres.continu = e.target.checked; recalculer(); });
-  $("nomProjet").addEventListener("input", e => { reseau.projet = e.target.value; memoriser(); });
 
   function niveaux() {
     const et = reseau.parametres.etages;
-    $("listeEtages").innerHTML = et.map((e, i) => `<tr><td><input data-e="${i}" data-k="nom" value="${esc(e.nom)}" aria-label="Nom du niveau"></td>
-      <td style="width:84px"><input type="number" step="0.1" data-e="${i}" data-k="altitude" value="${e.altitude}" aria-label="Altitude"></td></tr>`).reverse().join("");
+    $("listeEtages").innerHTML = et.map((e, i) => `<tr><td><input type="text" data-e="${i}" data-k="nom" value="${esc(e.nom)}" aria-label="Nom du niveau"></td>
+      <td><input type="number" step="0.1" data-e="${i}" data-k="altitude" value="${e.altitude}" aria-label="Altitude"></td></tr>`).reverse().join("");
     $("listeEtages").querySelectorAll("input").forEach(inp => inp.addEventListener("input", () => {
       const e = et[Number(inp.dataset.e)];
       e[inp.dataset.k] = inp.dataset.k === "altitude" ? Number(inp.value) || 0 : inp.value;
@@ -344,16 +345,11 @@
   document.querySelectorAll(".outils [data-mode]").forEach(b => b.addEventListener("click", () => { syn.choisirMode(b.dataset.mode); montrerMode(b.dataset.mode); }));
   $("bCadrer").addEventListener("click", () => syn.cadrer());
 
-  let minuterie = null;
-  function message(t) {
-    const m = $("message"); m.textContent = t; m.classList.add("vu");
-    clearTimeout(minuterie); minuterie = setTimeout(() => m.classList.remove("vu"), 3200);
-  }
-
   function remplacer(r) {
     reseau = r; syn.sel = null;
     initAffaire();
-    parametres(); recalculer(); panneau(); syn.cadrer();
+    parametres(); recalculer(); panneau();
+    if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false;
   }
   $("bNouveau").addEventListener("click", () => { if (confirm("Effacer le réseau en cours ?")) remplacer(vierge()); });
   $("bExemple").addEventListener("click", () => { if (!reseau.troncons.length || confirm("Remplacer le réseau en cours par l'exemple ?")) remplacer(exemple()); });
@@ -374,16 +370,10 @@
       delete r.format; remplacer(r);
     } catch (err) { message("Ce fichier n'est pas un réseau de la calculette."); }
   });
-  $("bImprimer").addEventListener("click", () => window.print());
-  $("bTheme").addEventListener("click", () => {
-    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("calculette_ef_theme", t); } catch (e) { /* rien */ }
-  });
   $("bCopierVRD").addEventListener("click", async () => {
     const s = resultat && resultat.source;
     if (!s) { message("Pas encore de débit de pointe."); return; }
-    const texte = `${reseau.projet ? reseau.projet + " : " : ""}débit de pointe eau froide au compteur ${fmt(s.q, 2)} l/s (${fmt(s.q * 3.6, 2)} m³/h), ${s.x + s.chasses} appareils, NF DTU 60.11 P1-1 (août 2013), méthode générale (tableau 1, § 3.2.2).`;
+    const texte = `${reseau.projet ? reseau.projet + " : " : ""}débit de pointe eau froide au compteur ${fmt(s.q, 2)} l/s (${fmt(s.q * 3.6, 2)} m³/h), ${s.x + s.chasses} appareils, NF DTU 60.11 P1-1 (août 2013), ${reseau.parametres.methode === "simplifiee" ? "méthode simplifiée (§ 3.3)" : "méthode générale (§ 3.2)"}.`;
     try { await navigator.clipboard.writeText(texte); message("Débit de pointe copié : à transmettre au chargé d'affaires VRD."); }
     catch (e) { prompt("Copier ce texte :", texte); }
   });
@@ -393,7 +383,9 @@
   function initAffaire() {
     reseau.affaire = NB.affaireParDefaut(reseau.affaire);
     if (!reseau.affaire.projet && reseau.projet) reseau.affaire.projet = reseau.projet;
-    NB.formulaireAffaire($("formAffaire"), reseau.affaire, memoriser);
+    const change = k => { if (k === "projet") reseau.projet = reseau.affaire.projet; memoriser(); };
+    NB.formulaireAffaire($("formAffaire"), reseau.affaire, change, ["projet", "lieu", "etabli", "indice"]);
+    NB.formulaireAffaire($("formNote"), reseau.affaire, change, ["phase", "numero", "reference", "date", "moa", "moaAdresse", "archi", "archiAdresse", "verifie"]);
   }
   function noteCVC() {
     const r = resultat, p = reseau.parametres, s = r.source, a = reseau.affaire;
@@ -480,11 +472,80 @@
   }
   $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteCVC(); });
 
+  /* ---------------- charte des outils B27 : pastilles, synthèse, à propos, aides */
+  function resumer(s, pire, al) {
+    const nH = al.filter(a => a.niveau === "haute").length, nM = al.filter(a => a.niveau === "moyenne").length;
+    const p = [];
+    p.push(s ? { etat: "ok", ico: "goutte", texte: `${fmt(s.q, 2)} l/s`, titre: "Débit de pointe au compteur" } : { etat: "attente", ico: "goutte", texte: "Débit de pointe", titre: "Pas encore d'appareil relié au compteur", onglet: "reseau" });
+    if (pire) p.push({ etat: nH ? "ko" : "ok", ico: "jauge", texte: `${fmt(pire.p, 2)} bar mini`, titre: "Pression la plus basse : " + pire.nom });
+    if (reseau.troncons.length) p.push(nH ? { etat: "ko", ico: "echec", texte: `${nH} alerte${nH > 1 ? "s" : ""}` } : nM ? { etat: "ambre", ico: "attention", texte: `${nM} point${nM > 1 ? "s" : ""} d'attention` } : { etat: "ok", ico: "succes", texte: "Aucune alerte" });
+    CHARTE.resume(p);
+  }
+
+  function synthese() {
+    const r = resultat, p = reseau.parametres, s = r && r.source, a = reseau.affaire || {};
+    const L = [];
+    L.push(`Eau froide sanitaire, distribution intérieure${a.projet ? " : " + a.projet : ""}${a.lieu ? " (" + a.lieu + ")" : ""}`);
+    L.push(`Méthode ${p.methode === "simplifiee" ? "simplifiée (§ 3.3)" : "générale (§ 3.2)"} du NF DTU 60.11 P1-1 (août 2013), matériau par défaut ${D.MATERIAUX[p.materiau].nom}.`);
+    L.push(`Pression au compteur : ${fmt(p.pMin, 2)} bar à l'heure de pointe, ${fmt(p.pStat, 2)} bar statique ; pertes singulières ${fmt(p.singulieres, 0)} %.`);
+    L.push("");
+    if (!s) { L.push("Pas encore d'appareil relié au compteur."); return L.join("\n"); }
+    L.push(`Débit de pointe au compteur : ${fmt(s.q, 2)} l/s (${fmt(s.q * 3.6, 2)} m³/h), ${s.x + s.chasses} appareils.`);
+    L.push("");
+    L.push("Tronçons (débit, tube, vitesse) :");
+    for (const t of reseau.troncons) {
+      const x = r.troncons[t.id];
+      if (!x || x.vide) continue;
+      L.push(`- ${t.id}, ${nomNoeud(t.de)} vers ${nomNoeud(t.vers)} : ${fmt(x.q, 2)} l/s, ${x.tube || "hors tableau"}, ${fmt(x.v, 2)} m/s`);
+    }
+    L.push("");
+    L.push("Pressions à l'heure de pointe :");
+    for (const n of reseau.noeuds) {
+      const x = r.noeuds[n.id];
+      if (x && n.type === "groupe") L.push(`- ${n.nom || n.id} : ${fmt(x.p, 2)} bar (statique ${fmt(x.pStat, 2)} bar)`);
+    }
+    const al = [...r.erreurs, ...r.alertes.map(x => x.texte)];
+    if (al.length) { L.push(""); L.push("Points d'attention :"); al.forEach(t => L.push("- " + t)); }
+    return L.join("\n");
+  }
+
+  const APROPOS = {
+    versions: [
+      { v: "v1", date: "2026-11-28", titre: "Première version",
+        texte: "Distribution intérieure d'eau froide saisie sur un synoptique par niveaux : logements et groupes d'appareils, nœuds, tronçons. Méthodes générale et simplifiée du NF DTU 60.11 P1-1, choix des diamètres par matériau, pertes de charge, pressions à l'heure de pointe et contrôles du § 3.1, débit de pointe à transmettre au VRD, note de calcul à la charte B27, synthèse à copier et enregistrement du réseau." }
+    ],
+    outil: [["Domaine", "installations intérieures d'eau froide des bâtiments d'habitation et de bureaux (NF DTU 60.11 P1-1, § 1)"],
+      ["Contrôle du moteur", "node tests/test_dtu6011.js"]],
+    methode: `<p><b>Méthode générale (§ 3.2).</b> Débit de base de chaque appareil (tableau 1). Installations individuelles : coefficients du tableau 2 et débit probable de la figure 1. Parties collectives : coefficient de simultanéité y = 0,8/√(x - 1), x étant le nombre d'appareils en aval, avec les robinets de chasse comptés à part et une seule machine à laver par logement (§ 3.2.2). Diamètre : le plus petit tube du matériau qui tient 2 m/s en distribution et 1,5 m/s en colonne montante (§ 3.1).</p>
+      <p><b>Méthode simplifiée (§ 3.3).</b> Unités de charge par appareil (tableau 3) et diamètres lus dans le tableau du matériau (tableaux 4 à 11). Elle est exclue quand une utilisation dure plus de 15 min (§ 3.3.1).</p>
+      <p><b>Pertes de charge.</b> Perte linéaire de l'eau froide j = 6·V<sup>1,848</sup>/D<sup>1,279</sup> en Pa/m (§ 3.2.1.3), majorée des pertes singulières choisies par le projeteur : le DTU n'en fixe pas la valeur.</p>
+      <p><b>Pressions.</b> Pression au compteur diminuée des pertes de charge et du dénivelé. Contrôles du § 3.1 : 1 bar au moins à l'entrée de chaque logement en collectif, 4 bar au plus en statique (réducteur au-delà), vitesse limite de 2,2 m/s.</p>`,
+    sources: [
+      ["Débits et diamètres", "NF DTU 60.11 P1-1 (août 2013), tableau 1 : débits de base et diamètres minimaux des appareils"],
+      ["Installations individuelles", "NF DTU 60.11 P1-1, tableau 2 et figure 1 (figure relevée point par point)"],
+      ["Simultanéité", "NF DTU 60.11 P1-1, § 3.2.2 et figure 4 : coefficient y, robinets de chasse, machines à laver"],
+      ["Pertes de charge", "NF DTU 60.11 P1-1, § 3.2.1.3 : formule de l'eau froide, rugosité 0,1 mm"],
+      ["Vitesses et pressions", "NF DTU 60.11 P1-1, § 3.1 : 2 m/s en distribution, 1,5 m/s en colonne, limite 2,2 m/s, 4 bar statique, 1 bar par logement"],
+      ["Méthode simplifiée", "NF DTU 60.11 P1-1, § 3.3 : unités de charge (tableau 3), diamètres par matériau (tableaux 4 à 11)"]
+    ]
+  };
+  const AIDES_PAGE = {
+    methode: { titre: "Méthode", texte: "<p><b>Générale</b> (§ 3.2) : débits du tableau 1, simultanéité y = 0,8/√(x - 1) des parties collectives, diamètres à la vitesse du § 3.1 ; figure 1 pour un logement seul.</p><p><b>Simplifiée</b> (§ 3.3) : unités de charge du tableau 3 et diamètres lus dans le tableau du matériau. Exclue si une utilisation dure plus de 15 min (§ 3.3.1).</p>" },
+    pmin: { titre: "Pression à l'heure de pointe", texte: "<p>Pression disponible au compteur pendant la pointe de consommation, donnée par le distributeur d'eau. C'est d'elle que partent les pressions calculées à chaque logement.</p>" },
+    pstat: { titre: "Pression statique", texte: "<p>Pression au compteur sans puisage. Elle sert au contrôle des 4 bar du § 3.1 : au-delà, un réducteur de pression est à prévoir.</p>" },
+    singulieres: { titre: "Pertes singulières", texte: "<p>Pertes des coudes, tés et robinets, en pourcentage des pertes linéaires. Le NF DTU 60.11 P1-1 n'en fixe pas la valeur : c'est un choix du projeteur, repris comme hypothèse dans la note.</p>" }
+  };
+
   /* ---------------- démarrage */
+  CHARTE.poserIcones();
+  CHARTE.initTheme();
+  CHARTE.initAide(AIDES_PAGE);
+  CHARTE.initModales({ apropos: APROPOS, synthese });
   initAffaire();
   parametres();
   montrerMode("selection");
   recalculer(false);
   panneau();
-  requestAnimationFrame(() => syn.cadrer());
+  let cadre = false;
+  CHARTE.initOnglets("calculette_ef_cvc_onglet", id => { if (id === "reseau" && !cadre) { cadre = true; requestAnimationFrame(() => syn.cadrer()); } });
 })();

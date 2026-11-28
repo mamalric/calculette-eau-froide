@@ -243,12 +243,20 @@ text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
   ];
   function aujourdhui() { const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; }
 
-  /* Formulaire de l'affaire dans la page : remplit affaire et appelle change() à chaque saisie. */
-  function formulaireAffaire(conteneur, affaire, change) {
-    conteneur.innerHTML = CHAMPS_AFFAIRE.map(([k, lib, multi]) => multi
-      ? `<div class="champ large"><label>${lib}</label><textarea data-a="${k}" rows="2" aria-label="${esc(lib)}">${esc(affaire[k] || "")}</textarea></div>`
-      : `<div class="champ"><label>${lib}</label><input data-a="${k}" value="${esc(affaire[k] || "")}" aria-label="${esc(lib)}"></div>`).join("");
-    conteneur.querySelectorAll("[data-a]").forEach(el => el.addEventListener("input", () => { affaire[el.dataset.a] = el.value; change(); }));
+  /* Formulaire de l'affaire dans la page, à la charte des outils B27 (champs .fld en grille de deux) :
+     remplit affaire et appelle change() à chaque saisie. cles : champs à montrer (tous par défaut). */
+  const LIBELLES_PAGE = { projet: "Affaire", lieu: "Commune", etabli: "Rédacteur", indice: "Indice de la note" };
+  function formulaireAffaire(conteneur, affaire, change, cles) {
+    const champs = cles ? cles.map(k => CHAMPS_AFFAIRE.find(c => c[0] === k)) : CHAMPS_AFFAIRE;
+    conteneur.classList.add("grid2");
+    conteneur.innerHTML = champs.map(([k, lib, multi]) => {
+      const l = LIBELLES_PAGE[k] || lib, id = "aff_" + k;
+      const pleine = multi || k === "projet" ? " pleine" : "";
+      const champ = multi ? `<textarea id="${id}" data-a="${k}" rows="2">${esc(affaire[k] || "")}</textarea>`
+        : `<input type="text" id="${id}" data-a="${k}" value="${esc(affaire[k] || "")}"${k === "indice" ? ' maxlength="4" style="max-width:90px"' : ""}>`;
+      return `<div class="fld${pleine}"><label for="${id}">${l}</label>${champ}</div>`;
+    }).join("");
+    conteneur.querySelectorAll("[data-a]").forEach(el => el.addEventListener("input", () => { affaire[el.dataset.a] = el.value; change(el.dataset.a); }));
   }
   function affaireParDefaut(a) {
     a = a || {};

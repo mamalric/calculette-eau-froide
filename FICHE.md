@@ -9,8 +9,8 @@ maj: 2026-11-28
 tags: [plomberie, vrd, eau-froide, calculette, dtu-60.11, surpresseur]
 stack: HTML + CSS + JS vanilla, une seule page, sans build (comme la Calculette ECS et Bouclage)
 lancer: ouvrir index.html (ou cvc.html, vrd.html) ; pour le panneau navigateur, serveur local de .claude/launch.json
-site:
-depot:
+site: https://mamalric.github.io/calculette-eau-froide/
+depot: https://github.com/mamalric/calculette-eau-froide
 ---
 
 # Calculette Eau froide
