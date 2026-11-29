@@ -334,7 +334,7 @@ table.res td.haute{color:var(--haute);font-weight:700} table.res td.moyenne{colo
 /* La zone de dessin prend le focus pour les touches Suppr et Échap : pas de cadre de focus autour d'elle */
 #synoptique:focus,#synoptique:focus-visible{outline:none}
 
-/* Chemin critique : halo ambre sous le tracé jusqu'au point le plus défavorisé */
+/* Réseau défavorisé : halo ambre sous le tracé jusqu'au point le plus défavorisé */
 #synoptique .troncon.critique .trace{stroke-width:3.6;filter:drop-shadow(0 0 2px var(--moyenne)) drop-shadow(0 0 4px var(--moyenne))}
 #synoptique .noeud.critique .forme{stroke-width:3;filter:drop-shadow(0 0 3px var(--moyenne)) drop-shadow(0 0 5px var(--moyenne))}
 #synoptique .troncon.choisi.critique .trace{filter:drop-shadow(0 0 4px var(--anneau)) drop-shadow(0 0 2px var(--anneau))}
@@ -342,3 +342,67 @@ table.res td.haute{color:var(--haute);font-weight:700} table.res td.moyenne{colo
 .outils #bCritique[aria-pressed="true"]{background:var(--moyenne-fond);border-color:var(--note-bord);color:var(--moyenne)}
 .cascade{display:block;height:auto}
 table.res tr.tot td{font-weight:700;background:var(--papier-2)}
+
+/* Synoptique décrit (et non dessiné) : barre d'ajout sur la sélection, pas de déplacement d'élément */
+.outils .ajouts{display:flex;gap:6px;flex-wrap:wrap}
+.outils .ajouts .btn.inactif{opacity:.45;cursor:not-allowed}
+.outils .aide{flex-basis:100%;order:4}
+#synoptique .noeud,#synoptique .troncon{cursor:pointer}
+
+/* Tracé à angle droit : outil Tracer, aperçu, grille, couleurs d'affichage */
+#synoptique[data-mode="tracer"]{cursor:crosshair}
+#synoptique .grille{stroke:var(--discret);stroke-width:1.6;stroke-linecap:round;opacity:.35;pointer-events:none}
+#synoptique .apercu{fill:none;stroke:var(--primaire);stroke-width:2.4;stroke-dasharray:5 4;pointer-events:none}
+#synoptique .apercu-point{fill:var(--primaire);pointer-events:none}
+#synoptique .apercu.ko{stroke:var(--haute)} #synoptique .apercu-point.ko{fill:var(--haute)}
+#synoptique .noeud.conflit .forme{stroke:var(--haute);stroke-dasharray:4 3}
+#synoptique .troncon.colore .trace{stroke-width:3}
+.outils .affichage{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--encre-2);margin-left:auto}
+.outils .affichage select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--ligne);border-radius:var(--rayon-s);background:var(--papier);color:var(--encre)}
+.outils .btn.inactif{opacity:.45;cursor:not-allowed}
+.legende-syn{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--encre-2);min-height:18px;align-items:center}
+.legende-syn .item-leg{display:inline-flex;align-items:center;gap:6px}
+.pastille-leg{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legende-syn .item-leg .pastille-leg{margin-right:0}
+
+/* Sélection visible quelle que soit la couleur ; anomalies d'un ancien tracé ; dégradé */
+#synoptique .troncon .halo{fill:none;stroke:var(--primaire);stroke-width:13;stroke-linecap:round;opacity:.28;pointer-events:none}
+#synoptique .troncon.choisi .trace{stroke-width:5}
+#synoptique .troncon.anomalie .trace{stroke-dasharray:5 3}
+#synoptique .noeud.conflit .forme{stroke:var(--haute);stroke-dasharray:4 3;stroke-width:2.5}
+.barre-degrade{display:inline-block;width:120px;height:8px;border-radius:4px;margin:0 8px;vertical-align:middle}
+
+/* Bâtiments : cadre de ce que dessert chaque entrée de bâtiment */
+#synoptique .cadre-bat{fill:none;stroke:var(--primaire);stroke-width:1.2;stroke-dasharray:6 4;opacity:.7}
+#synoptique .nom-bat{font-size:12px;font-weight:700;fill:var(--primaire)}
+.vue-bat{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--discret)}
+.vue-bat select{width:auto;padding:4px 8px}
+
+/* Bandes de niveau : poignée du bord haut pour agrandir la bande */
+#synoptique .poignee-niv{cursor:ns-resize}
+#synoptique .prise-niv{fill:transparent}
+#synoptique .grip-niv{stroke:var(--discret);stroke-width:1.4;opacity:.55;pointer-events:none}
+#synoptique .poignee-niv:hover .prise-niv{fill:var(--primaire);fill-opacity:.18}
+#synoptique .poignee-niv:hover .grip-niv{opacity:1;stroke:var(--primaire)}
+/* Appareil seul : pictogramme au trait dans sa boîte */
+#synoptique .picto{fill:none;stroke:var(--froid);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#synoptique .picto text{fill:var(--froid);stroke:none}
+/* Valeur déduite, non saisissable */
+.valeur-fixe{font-size:13px;color:var(--encre-2);padding:7px 0;border-bottom:1px dashed var(--ligne)}
+/* Matériaux en vignettes */
+.mat-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.mat-carte img.tube-3d{width:104px;height:60px;object-fit:contain;border-radius:6px;background:linear-gradient(180deg,#d5dde3 0%,#bfcad2 62%,#aebbc4 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.mat-grille.large{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}
+.mat-carte{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 7px;border:1px solid var(--ligne);border-radius:var(--rayon-s);background:var(--papier);color:var(--encre);cursor:pointer;font:inherit;text-align:center}
+.mat-carte:hover{border-color:var(--primaire-bord)}
+.mat-carte[aria-pressed="true"]{border-color:var(--primaire);box-shadow:0 0 0 2px var(--primaire-fond);background:var(--primaire-fond)}
+.mat-carte .tube-3d{display:block}
+.mat-nom{font-size:11.5px;font-weight:600;line-height:1.25}
+.mat-det{font-size:10.5px;color:var(--discret)}
+/* Alertes de l'élément sélectionné */
+.sel-alertes{margin:0 0 10px}
+.sel-alertes[hidden]{display:none}
+
+/* Bibliothèque : rendu réaliste de chaque appareil */
+.app-choix img.app-rendu{width:124px;height:104px;object-fit:contain;display:block;border-radius:8px;background:linear-gradient(180deg,#d5dde3 0%,#bfcad2 62%,#aebbc4 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.app-choix{padding-top:8px}

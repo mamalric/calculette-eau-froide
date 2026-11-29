@@ -120,8 +120,27 @@
       let choix = tubes.find(c => vitesse(q, c.di) <= vMax + 1e-9) || null;
       if (t.diForce) choix = tubes.find(c => c.di === Number(t.diForce)) || choix;
       if (!choix) { alerte("haute", `Tronçon ${t.id} : aucun tube ${MATERIAUX[mat].nom} de la liste ne tient ${vMax} m/s pour ${fmt(q, 2)} l/s.`, t.id); res.troncons[t.id] = r; continue; }
-      const h = perte(q, choix.di, longueur, k);
-      Object.assign(r, { tube: choix.tube, di: choix.di, v: h.v, re: h.re, lambda: h.lambda, j: h.j, dpLin: h.dp, dpSing: h.dp * sing, dp: h.dp * (1 + sing), force: !!t.diForce });
+      Object.assign(r, { tube: choix.tube, di: choix.di, force: !!t.diForce });
+      res.troncons[t.id] = r;
+    }
+    // Règle de conception : en remontant vers le branchement, le diamètre ne diminue jamais. Un
+    // tronçon plus petit qu'un tronçon qu'il alimente est porté au diamètre de l'aval.
+    let remontes = 0;
+    for (let i = ordre.length - 1; i >= 0; i--) {
+      const t = tronconVers[ordre[i]], r = t && res.troncons[t.id];
+      if (!r || r.vide || !r.di) continue;
+      const diAval = Math.max(0, ...fils[t.vers].map(f => (res.troncons[f.id] || {}).di || 0));
+      if (r.di + 1e-9 >= diAval) continue;
+      if (t.diForce) { alerte("moyenne", `Tronçon ${t.id} : diamètre imposé (${r.tube}) plus petit que celui d'un tronçon qu'il alimente (di ${fmt(diAval, 1)} mm).`, t.id); continue; }
+      const c = MATERIAUX[r.materiau].tubes.find(x => x.di >= diAval - 1e-9);
+      if (c) { Object.assign(r, { tube: c.tube, di: c.di, remonte: true }); remontes++; }
+    }
+    if (remontes) res.hypotheses.push(`Règle de conception : en remontant vers le branchement, le diamètre ne diminue pas ; ${remontes} tronçon${remontes > 1 ? "s ont été portés" : " a été porté"} au diamètre du tronçon qu'il${remontes > 1 ? "s alimentent" : " alimente"}.`);
+    for (const id of ordre) {
+      const t = tronconVers[id], r = t && res.troncons[t.id];
+      if (!r || r.vide || !r.di) continue;
+      const h = perte(r.q, r.di, r.longueur, k);
+      Object.assign(r, { v: h.v, re: h.re, lambda: h.lambda, j: h.j, dpLin: h.dp, dpSing: h.dp * sing, dp: h.dp * (1 + sing) });
       if (h.v > V_EXCEPTION) alerte("haute", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, au-delà des 3,5 m/s admis seulement dans des circonstances particulières (NF EN 805, A.10).`, t.id);
       else if (h.v > V_MAX) alerte("moyenne", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, au-delà de la plage de 0,5 à 2,0 m/s (NF EN 805, A.10).`, t.id);
       else if (h.v < V_MIN) alerte("moyenne", `Tronçon ${t.id} : ${fmt(h.v, 2)} m/s, sous 0,5 m/s : risque de stagnation (NF EN 805, § 7.3.4 et A.10).`, t.id);

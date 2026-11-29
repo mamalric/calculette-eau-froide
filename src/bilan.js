@@ -1,5 +1,5 @@
 /* Bilan de pression au point le plus défavorisé, commun aux volets CVC et VRD : cascade des pressions
-   (départ, chaque cause de perte, arrivée) et tableau du chemin tronçon par tronçon. Le calcul vient
+   (départ, chaque cause de perte, arrivée) et tableau du réseau défavorisé tronçon par tronçon. Le calcul vient
    du moteur (res.critique) ; ici, seulement la mise en forme pour la page et pour la note. Global BILAN. */
 (function (racine) {
   "use strict";
@@ -62,7 +62,7 @@
     return s + `</svg>`;
   }
 
-  /* Lignes du tableau du chemin : point de départ, puis une ligne par tronçon, puis le total. */
+  /* Lignes du tableau du réseau défavorisé : point de départ, puis une ligne par tronçon, puis le total. */
   function lignes(c, nom) {
     const L = c.etapes.map(e => [e.troncon, `${nom(e.de)} vers ${nom(e.vers)}`, e.tube || "-", fmt(e.q, 2), fmt(e.v, 2), fmt(e.longueur, 1),
       mbar(e.lin), mbar(e.sing), mbar(e.dz), fmt(e.p, 2)]);
@@ -78,7 +78,7 @@
       .concat(vrd ? [["le compteur et les appareils", c.compteur + c.appareils]] : []).filter(x => x[1] > 1e-9).sort((a, b) => b[1] - a[1]);
     const t = `Point le plus défavorisé : ${nom(c.noeud)}, ${fmt(pf, 2)} bar${vrd && c.surpression ? " avec le surpresseur" : ""}` +
       (c.seuil != null ? `, pour ${fmt(c.seuil, 2)} bar ${vrd ? "requis" : "au minimum"} (marge ${pf >= c.seuil ? "" : "négative de "}${fmt(Math.abs(pf - c.seuil), 2)} bar)` : "") +
-      `. ${fmt(total, 2)} bar sont perdus en chemin, dont ${causes.map(([l, v]) => `${part(v, total)} % par ${l}`).join(", ")}.`;
+      `. ${fmt(total, 2)} bar sont perdus sur le réseau défavorisé, dont ${causes.map(([l, v]) => `${part(v, total)} % par ${l}`).join(", ")}.`;
     return { texte: t, ok: c.seuil == null || pf + 1e-9 >= c.seuil };
   }
 
@@ -102,7 +102,7 @@
     n.figureSvg(cascade(c, o.vrd, { depart: "#20718f", perte: "#b87a15", gain: "#7da32f", ok: "#7da32f", ko: "#bc3f38", texte: "#1e2220", discret: "#888888", ligne: "#cccccc" }),
       "Cascade des pressions du point d'alimentation jusqu'au point le plus défavorisé.");
     n.tableau(ENTETES, lignes(c, o.nom), { droite: [3, 4, 5, 6, 7, 8, 9], total: true, largeurs: [9, 21, 12, 7, 7, 6, 10, 10, 9, 9],
-      legende: "Chemin du point d'alimentation jusqu'au point le plus défavorisé ; dénivelé positif en montée." });
+      legende: "Réseau défavorisé, du point d'alimentation au point le plus défavorisé ; dénivelé positif en montée." });
   }
 
   racine.BILAN = { etapes, cascade, lignes, phrase, html, note, ENTETES };

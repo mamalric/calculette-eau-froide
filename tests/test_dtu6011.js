@@ -77,15 +77,32 @@ test("réseau générale : débits, pressions, alertes", () => {
   assert.ok(r.alertes.some(a => /réducteur/.test(a.texte))); // 4,5 bar au RDC... au R+1 4,2 bar
   assert.ok(r.source.q > 0);
 });
-test("chemin critique : somme des pertes = écart de pression", () => {
+test("réseau défavorisé : somme des pertes = écart de pression", () => {
   const r = D.calculer(reseauType("generale"));
   const c = r.critique;
   assert.ok(c && c.etapes.length > 0);
-  // le point critique est le groupe à la pression la plus basse
+  // le point le plus défavorisé est le groupe à la pression la plus basse
   for (const [id, x] of Object.entries(r.noeuds)) if (id === "L1" || id === "L2") assert.ok(c.p <= x.p + 1e-12);
   proche(c.pDepart - c.lin - c.sing - c.dz, c.p, 1e-9);
   proche(c.etapes[c.etapes.length - 1].p, c.p, 1e-12);
   assert.strictEqual(c.etapes[0].de, "S");
+});
+test("diamètres : jamais plus petits en amont qu'en aval", () => {
+  // compteur, distribution, puis colonne (calculée à 1,5 m/s, donc plus grosse) : la distribution est portée au diamètre de la colonne
+  const r = { parametres: { methode: "generale", materiau: "cuivre", pMin: 3, pStat: 4, singulieres: 10, usage: "habitation", etages: [{ nom: "RDC", altitude: 0 }, { nom: "R+1", altitude: 3 }] },
+    noeuds: [{ id: "S", type: "source", etage: 0 }, { id: "A", type: "noeud", etage: 0 }, { id: "B", type: "noeud", etage: 1 },
+      { id: "G", type: "groupe", etage: 1, nombre: 9, logement: true, appareils: { evier: 1, lavabo: 1, douche: 1, wc: 1, lavelinge: 1, lavevaisselle: 1 } }],
+    troncons: [{ id: "T1", de: "S", vers: "A", longueur: 10, emplacement: "distribution" }, { id: "T2", de: "A", vers: "B", longueur: 3, emplacement: "colonne" },
+      { id: "T3", de: "B", vers: "G", longueur: 5, emplacement: "distribution" }] };
+  for (const reseau of [r, reseauType("generale"), reseauType("simplifiee")]) {
+    const res = D.calculer(reseau);
+    for (const t of reseau.troncons) {
+      const x = res.troncons[t.id]; if (!x || !x.di) continue;
+      for (const f of reseau.troncons.filter(u => u.de === t.vers)) { const y = res.troncons[f.id]; if (y && y.di) assert.ok(x.di >= y.di, `${t.id} (${x.di}) < ${f.id} (${y.di})`); }
+    }
+  }
+  const res = D.calculer(r);
+  assert.ok(res.troncons.T1.remonte && res.troncons.T1.di === res.troncons.T2.di);
 });
 test("réseau simplifiée", () => {
   const r = D.calculer(reseauType("simplifiee"));
@@ -99,5 +116,27 @@ test("boucle et noeud isolé signalés", () => {
   const r = D.calculer(res);
   assert.ok(r.erreurs.some(e => /deux fois/.test(e)));
   assert.ok(r.erreurs.some(e => /Isolé/.test(e)));
+});
+test("deux compteurs : arbres séparés, pressions propres à chacun", () => {
+  const r = reseauType("generale");
+  r.noeuds.push({ id: "S2", nom: "Compteur B", type: "source", etage: 0, hauteur: 0, pMin: 2, pStat: 3 },
+    { id: "L3", nom: "Bureau", type: "groupe", etage: 0, hauteur: 0, nombre: 1, appareils: { lavabo: 1 } });
+  r.troncons.push({ id: "T9", de: "S2", vers: "L3", longueur: 5, emplacement: "distribution" });
+  const x = D.calculer(r);
+  assert.strictEqual(x.erreurs.length, 0);
+  assert.ok(x.sources.S && x.sources.S2);
+  assert.strictEqual(x.sources.S2.x, 1);
+  proche(x.sources.S2.q, D.APP.lavabo.q, 1e-9);
+  assert.strictEqual(x.noeuds.S2.p, 2); assert.strictEqual(x.noeuds.S.p, 3);
+  assert.strictEqual(x.source, x.sources.S);
+});
+test("3 m de hauteur piézométrique au point de puisage (§ 3.1, note 3)", () => {
+  proche(D.P_PUISAGE_MIN, 0.2943, 1e-4);
+  const r = reseauType("generale"); r.parametres.pMin = 1.2;
+  const x = D.calculer(r);
+  assert.ok(x.noeuds.L2.p < D.P_PUISAGE_MIN);
+  assert.ok(x.alertes.some(a => a.cible === "L2" && /3 m/.test(a.texte)));
+  r.parametres.pMin = 3;
+  assert.ok(!D.calculer(r).alertes.some(a => /3 m/.test(a.texte)));
 });
 console.log(`${n} tests passés`);

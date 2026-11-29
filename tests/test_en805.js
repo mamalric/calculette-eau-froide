@@ -50,13 +50,24 @@ test("site : débits cumulés, diamètres, surpresseur", () => {
   if (s.directPossible) proche(s.pompes, Math.ceil(s.vArret / 0.15), 0);
   else assert.strictEqual(s.pompes, undefined);
 });
-test("chemin critique : bâtiment à la plus faible marge, pertes cohérentes", () => {
+test("réseau défavorisé : bâtiment à la plus faible marge, pertes cohérentes", () => {
   const r = E.calculer(site());
   const c = r.critique;
   assert.ok(c && c.etapes.length > 0);
   assert.strictEqual(r.surpresseur.pire, site().noeuds.find(n => n.id === c.noeud).nom);
   proche(c.pDepart, c.pBranchement - c.compteur - c.appareils, 1e-12);
   proche(c.pDepart - c.lin - c.sing - c.dz, c.p, 1e-9);
+});
+test("diamètres : jamais plus petits en amont qu'en aval", () => {
+  const s = site(), res = E.calculer(s);
+  for (const t of s.troncons) {
+    const x = res.troncons[t.id]; if (!x || !x.di) continue;
+    for (const f of s.troncons.filter(u => u.de === t.vers)) { const y = res.troncons[f.id]; if (y && y.di) assert.ok(x.di >= y.di, `${t.id} < ${f.id}`); }
+  }
+  // un tronçon imposé plus petit que l'aval est signalé, pas modifié
+  const s2 = site(); const t0 = s2.troncons[0]; t0.diForce = E.MATERIAUX.pe11.tubes[0].di;
+  const r2 = E.calculer(s2);
+  assert.ok(r2.alertes.some(a => a.cible === t0.id && /plus petit/.test(a.texte)));
 });
 test("pas de surpresseur si la pression suffit", () => {
   const x = site(); x.parametres.pMin = 6;

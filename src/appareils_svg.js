@@ -14,7 +14,8 @@
     baignoire: '<rect x="2" y="6" width="20" height="12" rx="2"/><rect x="4.5" y="8" width="15" height="8" rx="4"/><circle cx="7.5" cy="12" r=".8"/>',
     douche: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 4l16 16M20 4 4 20"/><circle cx="12" cy="12" r="1.6"/>',
     wc: WC,
-    wccollectif: '<g transform="translate(-3 0)">' + WC + '</g><circle cx="19.5" cy="15.5" r="1.6"/><path d="M16.8 21a2.7 2.7 0 0 1 5.4 0"/>',
+    // WC collectif : la cuvette et deux personnes qui attendent, l'une derrière l'autre
+    wccollectif: '<g transform="translate(-4.5 1) scale(.92)">' + WC + '</g><circle cx="20.6" cy="9.6" r="1.5"/><path d="M18.3 14.6a2.3 2.3 0 0 1 4.6 0"/><circle cx="16.6" cy="13.6" r="1.7"/><path d="M13.8 20.6a2.8 2.8 0 0 1 5.6 0"/>',
     wcrobinet: '<path d="M12 2v4.5"/><path d="M10 3.5h4"/><path d="M7.5 6.5c-1 3.5-.5 9 2 11.5a3.5 3.5 0 0 0 5 0c2.5-2.5 3-8 2-11.5z"/><ellipse cx="12" cy="12.5" rx="2.6" ry="3.4"/>',
     urinoir: URINOIR + '<path d="M12 17v4.5"/>',
     urinoirsiph: URINOIR + '<path d="M12 17v1.5a2 2 0 0 0 4 0v-.5a2 2 0 0 1 4 0V21"/>',
@@ -35,5 +36,11 @@
     ["WC et urinoirs", ["wc", "wccollectif", "wcrobinet", "urinoir", "urinoirsiph"]],
     ["Buanderie et entretien", ["lavelinge", "bac", "poste12", "poste34"]]
   ];
-  racine.APPAREILS_SVG = { svg, FAMILLES, TRACES };
+  /* Rendu réaliste de l'appareil, fait par Blender (tests/rendu_appareils.py), pour la bibliothèque ;
+     le pictogramme au trait reste pour le synoptique et les listes, et en secours si l'image manque. */
+  function rendu(id, l, h) {
+    const k = TRACES[id] ? id : "lavabo";
+    return `<img class="app-rendu" src="img/appareils/${k}.webp?v=6" width="${l}" height="${h}" alt="" onerror="this.outerHTML=APPAREILS_SVG.svg('${k}',40)">`;
+  }
+  racine.APPAREILS_SVG = { svg, rendu, FAMILLES, TRACES };
 })(this);

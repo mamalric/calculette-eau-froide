@@ -2,8 +2,8 @@
  "format": "carte-projet 1",
  "titre": "Calculette Eau froide : le parcours de l'utilisateur",
  "sous_titre": [
-  "Version 2, validée le 2026-11-28",
-  "Version 1 validée par Marius, avec la saisie graphique sur synoptique (CVC et VRD) ajoutée à sa demande."
+  "Version 4, validée le 2026-11-28",
+  "Version 3, avec le synoptique tracé à angle droit, de nœud à nœud, et ses affichages, demandés par Marius."
  ],
  "titre_pos": [
   40.0,
@@ -80,9 +80,9 @@
    "etat": "en_cours",
    "titre": "Saisie des appareils",
    "texte": [
-    "posés sur le synoptique, par logement"
+    "posés sur le synoptique, par logement, bloc sanitaire ou appareil seul"
    ],
-   "note": ""
+   "note": "appareils rendus par Blender le 2026-11-29"
   },
   {
    "id": "b2",
@@ -93,9 +93,9 @@
    "etat": "en_cours",
    "titre": "Arbre des tronçons",
    "texte": [
-    "tracés sur le synoptique, L, H, matériau"
+    "décrits sur le synoptique, L, H, matériau en vignettes"
    ],
-   "note": ""
+   "note": "matériaux rendus par Blender le 2026-11-29"
   },
   {
    "id": "b3",
@@ -108,7 +108,7 @@
    "texte": [
     "méthode générale § 3.2 ou simplifiée § 3.3"
    ],
-   "note": ""
+   "note": "stress test du 2026-11-29"
   },
   {
    "id": "b4",
@@ -132,9 +132,9 @@
    "etat": "en_cours",
    "titre": "Alertes",
    "texte": [
-    "vitesse, 1 bar, 4 bar, hors domaine"
+    "vitesse, 1 bar, 3 m, 4 bar, hors domaine"
    ],
-   "note": ""
+   "note": "3 m au puisage le 2026-11-29"
   },
   {
    "id": "v1",
@@ -145,7 +145,7 @@
    "etat": "en_cours",
    "titre": "Débit de pointe",
    "texte": [
-    "par bâtiment, transmis par le CVC"
+    "par bâtiment ou compteur, transmis par le CVC"
    ],
    "note": ""
   },
@@ -238,7 +238,7 @@
    "texte": [
     "imprimable, charte B27, sources"
    ],
-   "note": "CVC et VRD, PDF par le navigateur"
+   "note": "CVC et VRD, PDF par le navigateur ; appareils en quadrillage"
   },
   {
    "id": "s0",
@@ -288,9 +288,9 @@
    "etat": "en_cours",
    "titre": "Synoptique de saisie",
    "texte": [
-    "saisie graphique : poser, relier, cliquer pour éditer, calcul en direct"
+    "tracé à angle droit, de nœud à nœud, sans chevauchement ; couleurs par paramètre ; plusieurs bâtiments et compteurs ; niveaux à agrandir"
    ],
-   "note": ""
+   "note": "compteurs et niveaux le 2026-11-29"
   }
  ],
  "textes": [
@@ -305,7 +305,7 @@
     "2. Pas d'Excel à reprendre : on part de la norme.",
     "3. CVC : méthode générale (§ 3.2) et simplifiée (§ 3.3, unités de charge), au choix.",
     "4. Surpresseur : point de fonctionnement, réservoir et pompes.",
-    "5. Saisie graphique sur synoptique, le même pour le CVC et pour le tracé VRD.",
+    "5. Synoptique tracé à angle droit, de nœud à nœud, sur grille, sans chevauchement (CVC et VRD).",
     "6. Volume du réservoir : aucun texte ne le fixe, à définir avec le fabricant.",
     "7. Hub : la CVC reprend la carte \"Dimensionnement Eau froide sanitaire\", la VRD en ajoute une.",
     "8. Interface : charte commune des outils B27, celle de la Gestion des eaux pluviales."

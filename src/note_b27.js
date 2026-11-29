@@ -13,9 +13,12 @@
 
   const COMPLEMENT = `
 .revpage{page-break-after:always;}
+.page.feuille{page-break-after:always;} .page.feuille .revpage,.page.feuille .toc{page-break-after:auto;}
+@media screen{.page.feuille{min-height:297mm}}
 table{table-layout:fixed;} thead{display:table-header-group;}
 th.n{text-align:right;} td.n{text-align:right;white-space:nowrap;}
 tr.g td{font-weight:700;}
+th.c,td.c{text-align:center;} td.creux{background:#E9ECE6 !important;}
 tr.tot td{font-weight:700;background:#E3EFD0 !important;border-top:1.5px solid var(--blue);}
 .cles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;break-inside:avoid;}
 .cle{border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:4px;padding:8px 10px;}
@@ -57,13 +60,14 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
       this.corps.push('<div class="cles">' + items.map(([v, u, l]) => `<div class="cle"><div class="v">${txt(v)} <span class="u">${txt(u)}</span></div><div class="l">${txt(l)}</div></div>`).join("") + "</div>");
     }
     tableau(entetes, lignes, opts = {}) {
-      const droite = new Set(opts.droite || []);
+      const droite = new Set(opts.droite || []), centre = new Set(opts.centre || []);
+      const cl = (j, v) => { const c = [droite.has(j) ? "n" : "", centre.has(j) ? "c" : "", opts.creux && centre.has(j) && (v == null || v === "") ? "creux" : ""].filter(Boolean).join(" "); return c ? ` class="${c}"` : ""; };
       const larg = opts.largeurs || largeursAuto(entetes, lignes);
       const col = larg.map(w => `<col style="width:${w.toFixed(1)}%">`).join("");
-      const th = entetes.map((h, j) => `<th${droite.has(j) ? ' class="n"' : ""}>${txt(h)}</th>`).join("");
+      const th = entetes.map((h, j) => `<th${droite.has(j) ? ' class="n"' : centre.has(j) ? ' class="c"' : ""}>${txt(h)}</th>`).join("");
       const tb = lignes.map((l, i) => {
         const cls = opts.total && i === lignes.length - 1 ? "tot" : "";
-        return `<tr${cls ? ` class="${cls}"` : ""}>` + l.map((v, j) => `<td${droite.has(j) ? ' class="n"' : ""}>${txt(v)}</td>`).join("") + "</tr>";
+        return `<tr${cls ? ` class="${cls}"` : ""}>` + l.map((v, j) => `<td${cl(j, v)}>${txt(v)}</td>`).join("") + "</tr>";
       }).join("");
       this.corps.push(`<table><colgroup>${col}</colgroup><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`);
       if (opts.legende) this.note(opts.legende);
@@ -104,11 +108,12 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
       const rev = `<div class="revpage"><div class="rev-title">SUIVI DES RÉVISIONS</div><table class="rev-table" style="table-layout:auto"><thead><tr><th style="width:18%">DATE</th><th>LIBELLÉ</th><th style="width:12%">INDICE</th></tr></thead><tbody>
 <tr><td class="d">${esc(a.date)}</td><td class="lib">Première diffusion (phase ${esc(a.phase)})</td><td>${esc(a.indice || "0")}</td></tr><tr><td class="d">&nbsp;</td><td class="lib">&nbsp;</td><td>&nbsp;</td></tr></tbody></table></div>`;
       const rows = this.toc.map(([n, an, t]) => `<a class="toc-row lvl${n}" href="#${an}"><span class="t">${esc(t)}</span><span class="ld"></span><span class="pg" data-pour="${an}"></span></a>`).join("");
-      return rev + `<div class="toc"><div class="somm-title">SOMMAIRE</div>${rows}</div>`;
+      // trois feuilles : révisions, sommaire, puis le corps (à l'écran comme à l'impression)
+      return `<div class="page feuille">${rev}</div><div class="page feuille"><div class="toc"><div class="somm-title">SOMMAIRE</div>${rows}</div></div>`;
     }
     html() {
       return this.entete() + `<div class="aide-impr">Pour le PDF : Ctrl + P, destination "Enregistrer au format PDF", marges par défaut, en-têtes et pieds de page du navigateur désactivés, graphiques d'arrière-plan activés.</div>`
-        + this.garde() + '<div class="page">' + this.revisionsSommaire() + this.corps.join("\n") + "</div>"
+        + this.garde() + this.revisionsSommaire() + '<div class="page corps">' + this.corps.join("\n") + "</div>"
         + `<script>(${paginer.toString()})();<\/script></body></html>`;
     }
     ouvrir() {
@@ -132,13 +137,12 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
      tableau, en-tête de tableau répété), et inscrit la page de chaque titre. Page 1 : garde,
      page 2 : révisions, page 3 : sommaire. Cette fonction est recopiée dans la note. */
   function paginer() {
-    const page = document.querySelector(".page"), toc = document.querySelector(".toc");
+    const page = document.querySelector(".page.corps"), toc = document.querySelector(".toc");
     if (!page || !toc) return;
     const mm = 96 / 25.4, HP = 247 * mm;
     const m = document.createElement("div");
     m.className = "mesure";
-    let el = toc.nextElementSibling;
-    while (el) { if (el.tagName !== "SCRIPT") m.appendChild(el.cloneNode(true)); el = el.nextElementSibling; }
+    for (const el of page.children) if (el.tagName !== "SCRIPT") m.appendChild(el.cloneNode(true));
     document.body.appendChild(m);
     const base = m.getBoundingClientRect().top;
     const haut = e => e.getBoundingClientRect().top - base, bas = e => e.getBoundingClientRect().bottom - base;
@@ -211,6 +215,7 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
 .noeud .forme{fill:#fff;stroke:#20718f;stroke-width:2}.noeud.type-noeud .forme,.noeud.type-source .forme{fill:#20718f}
 .lettre{font-size:13px;font-weight:800;fill:#fff}.nom{font-size:11px;font-weight:700;fill:#111}.nom.petit{font-size:10px;fill:#444}
 .resume,.info{font-size:9.5px;fill:#444}.noeud.haute .forme{stroke:#bc3f38}.noeud.moyenne .forme{stroke:#b07312}.lien-provisoire{display:none}
+.poignees{display:none}.picto{fill:none;stroke:#20718f;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.cadre-bat{fill:none;stroke:#4F6B1C;stroke-width:1.2;stroke-dasharray:6 4}.nom-bat{font-size:12px;font-weight:700;fill:#4F6B1C}
 text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
   function copieSynoptique(svgEl) {
     const c = svgEl.cloneNode(true);
@@ -219,7 +224,10 @@ text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
     if (cache) { cache.hidden = false; cache.style.position = "absolute"; cache.style.left = "-99999px"; cache.style.visibility = "hidden"; }
     // cadrage serré sur le dessin, sans la marge de l'écran
     try {
-      const b = svgEl.querySelector(".troncons").getBBox(), g = svgEl.querySelector(".noeuds").getBBox();
+      const b = svgEl.querySelector(".troncons").getBBox(), g0 = svgEl.querySelector(".noeuds").getBBox(), z = svgEl.querySelector(".batiments");
+      // les cadres des bâtiments comptent dans l'emprise
+      const zb = z ? z.getBBox() : null;
+      const g = zb && zb.width ? { x: Math.min(g0.x, zb.x), y: Math.min(g0.y, zb.y), width: Math.max(g0.x + g0.width, zb.x + zb.width) - Math.min(g0.x, zb.x), height: Math.max(g0.y + g0.height, zb.y + zb.height) - Math.min(g0.y, zb.y) } : g0;
       const H = (racine.Synoptique && racine.Synoptique.HAUTEUR_NIVEAU) || 150;
       const x0 = Math.min(b.x, g.x) - 90, y0 = Math.floor((Math.min(b.y, g.y) - 10) / H) * H;
       const x1 = Math.max(b.x + b.width, g.x + g.width) + 30, y1 = Math.max(b.y + b.height, g.y + g.height) + 30;

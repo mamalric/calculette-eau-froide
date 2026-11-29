@@ -13,8 +13,8 @@
       projet: "",
       parametres: { materiau: "pe11", k: 0.4, singulieres: 0, vMax: 1.5, pMin: 2.5, pStat: 4, pCompteur: 0.3, pAppareils: 0.2, diBranchement: 0,
         etages: [{ nom: "Terrain", altitude: 0 }] },
-      noeuds: [{ id: "B", nom: "Branchement", type: "source", etage: 0, hauteur: 100, x: 0, y: -75 }],
-      troncons: []
+      noeuds: [{ id: "B", nom: "Branchement", type: "source", etage: 0, hauteur: 100, x: 0, y: -110 }],
+      troncons: [], trace: Synoptique.VERSION_TRACE
     };
   }
   function exemple() {
@@ -22,11 +22,11 @@
     r.projet = "Exemple, trois bâtiments";
     r.noeuds[0].surpresseur = true;
     r.noeuds.push(
-      { id: "N1", nom: "Té 1", type: "noeud", etage: 0, hauteur: 101, x: 240, y: -75 },
-      { id: "N2", nom: "Bât A", type: "groupe", etage: 0, hauteur: 102.5, debit: 1.2, pRequise: 3.0, x: 240, y: -10 },
-      { id: "N3", nom: "Té 2", type: "noeud", etage: 0, hauteur: 101.5, x: 520, y: -75 },
-      { id: "N4", nom: "Bât B", type: "groupe", etage: 0, hauteur: 102, debit: 0.9, pRequise: 2.5, x: 520, y: -10 },
-      { id: "N5", nom: "Bât C", type: "groupe", etage: 0, hauteur: 103, debit: 1.5, pRequise: 3.5, x: 780, y: -75 });
+      { id: "N1", nom: "Té 1", type: "noeud", etage: 0, hauteur: 101, x: 240, y: -110 },
+      { id: "N2", nom: "Bât A", type: "groupe", etage: 0, hauteur: 102.5, debit: 1.2, pRequise: 3.0, x: 240, y: -70 },
+      { id: "N3", nom: "Té 2", type: "noeud", etage: 0, hauteur: 101.5, x: 520, y: -110 },
+      { id: "N4", nom: "Bât B", type: "groupe", etage: 0, hauteur: 102, debit: 0.9, pRequise: 2.5, x: 520, y: -70 },
+      { id: "N5", nom: "Bât C", type: "groupe", etage: 0, hauteur: 103, debit: 1.5, pRequise: 3.5, x: 680, y: -110 });
     r.troncons.push(
       { id: "T1", de: "B", vers: "N1", longueur: 45 },
       { id: "T2", de: "N1", vers: "N2", longueur: 12 },
@@ -47,7 +47,11 @@
     lettreSource: "B",
     modifie: () => recalculer(),
     selection: () => { panneau(); recalculer(false); },
-    mode: m => montrerMode(m),
+    barre: document.querySelector(".outils"),
+    coloration: () => colorer(),
+    aide: $("aideMode"),
+    nomGroupe: "bâtiment",
+    nouveauNoeud: n => { n.nom = "Té " + (reseau.noeuds.filter(x => x.type === "noeud").length + 1); },
     message,
     resume: n => `${fmt(Number(n.debit) || 0, 2)} l/s, ${fmt(Number(n.pRequise) || 0, 1)} bar requis`,
     nouveauGroupe: n => {
@@ -60,7 +64,7 @@
       if (!r || r.vide) return { lignes: [t.id], niveau: null };
       return { lignes: [`${t.id}  ${r.tube || "hors liste"}`, `${fmt(r.q, 2)} l/s  ${fmt(r.v, 2)} m/s`], niveau: alerteDe(t.id) || "ok" };
     },
-    critique: () => montrerCritique && resultat && resultat.critique
+    critique: () => affichage === "critique" && resultat && resultat.critique
       ? { troncons: new Set(resultat.critique.etapes.map(e => e.troncon)), noeud: resultat.critique.noeud } : null,
     etatNoeud: n => {
       const r = resultat && resultat.noeuds[n.id];
@@ -147,18 +151,45 @@
     $("bilan").innerHTML = BILAN.html(r.critique, { vrd: true, nom: nomNoeud, ico: CHARTE.ico });
     $("hypotheses").innerHTML = hyp.map(t => `<li>${esc(t)}</li>`).join("");
   }
-  /* ---------------- chemin critique : surlignage sur le synoptique, bascule, bilan */
-  let montrerCritique = true;
-  try { montrerCritique = localStorage.getItem("calculette_ef_critique") !== "0"; } catch (e) { /* rien */ }
-  $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
-  $("bCritique").addEventListener("click", () => {
-    montrerCritique = !montrerCritique;
-    $("bCritique").setAttribute("aria-pressed", String(montrerCritique));
-    try { localStorage.setItem("calculette_ef_critique", montrerCritique ? "1" : "0"); } catch (e) { /* rien */ }
+  /* ---------------- réseau défavorisé : surlignage sur le synoptique, bascule, bilan */
+  let affichage = "critique";
+  try { affichage = localStorage.getItem("calculette_ef_affichage") || "critique"; } catch (e) { /* rien */ }
+  $("affichage").value = affichage;
+  if ($("affichage").value !== affichage) { affichage = "critique"; $("affichage").value = affichage; }
+  $("affichage").addEventListener("change", () => {
+    affichage = $("affichage").value;
+    try { localStorage.setItem("calculette_ef_affichage", affichage); } catch (e) { /* rien */ }
     syn.dessiner();
   });
+  /* Couleurs du synoptique selon l'affichage choisi, et légende sous le dessin. */
+  function colorer() {
+    const leg = $("legendeSyn");
+    if (affichage === "critique" || !resultat) { leg.innerHTML = affichage === "critique" ? `<span class="pastille-leg" style="background:var(--moyenne)"></span>Réseau défavorisé, jusqu'au point le plus défavorisé` : ""; return null; }
+    const vt = {}, vn = {};
+    let c;
+    if (affichage === "materiau") {
+      for (const t of reseau.troncons) vt[t.id] = (E.MATERIAUX[t.materiau || reseau.parametres.materiau] || {}).nom;
+      c = Synoptique.categories(vt);
+    } else if (affichage === "diametre") {
+      const di = {};
+      for (const t of reseau.troncons) { const r = resultat.troncons[t.id]; if (r && r.tube) { vt[t.id] = r.tube; di[r.tube] = r.di; } }
+      c = Synoptique.gradue(vt, (a, b) => di[a] - di[b]);
+    } else if (affichage === "vitesse") {
+      for (const t of reseau.troncons) { const r = resultat.troncons[t.id]; if (r && r.v != null && !r.vide) vt[t.id] = r.v; }
+      c = Synoptique.degrade(vt, v => fmt(v, 2) + " m/s");
+    } else {
+      for (const t of reseau.troncons) { const r = resultat.noeuds[t.vers]; if (r) vt["T:" + t.id] = r.p; }
+      for (const n of reseau.noeuds) { const r = resultat.noeuds[n.id]; if (r && n.type === "groupe") vt["N:" + n.id] = r.p; }
+      c = Synoptique.degrade(vt, v => fmt(v, 2) + " bar");
+    }
+    leg.innerHTML = c.barre ? `<span class="item-leg">${esc(c.barre[0])}<span class="barre-degrade" style="background:${Synoptique.DEGRADE}"></span>${esc(c.barre[1])}</span><span class="vide">du plus faible au plus fort</span>` : c.legende.map(([coul, lib]) => `<span class="item-leg"><span class="pastille-leg" style="background:${coul}"></span>${esc(String(lib))}</span>`).join("") || `<span class="vide">Pas encore de résultat à afficher.</span>`;
+    if (affichage !== "pression") return { troncons: c.couleurs, noeuds: {} };
+    const t = {}, n = {};
+    for (const [k, v] of Object.entries(c.couleurs)) { if (k[0] === "T") t[k.slice(2)] = v; else n[k.slice(2)] = v; }
+    return { troncons: t, noeuds: n };
+  }
   $("bVoirCritique").addEventListener("click", () => {
-    if (!montrerCritique) $("bCritique").click();
+    if (affichage !== "critique") { $("affichage").value = "critique"; $("affichage").dispatchEvent(new Event("change")); }
     CHARTE.montrerOnglet("reseau");
   });
   $("bilan").addEventListener("click", e => {
@@ -196,7 +227,7 @@
     const el = $("panneau"), sel = syn.sel;
     if (!sel) {
       el.innerHTML = `<p class="vide" style="margin-top:0">Cliquez un élément du synoptique pour le modifier.</p>
-        <p class="vide">Pour saisir : l'outil "Bâtiment" puis un clic dans le vide pose un bâtiment relié à l'élément sélectionné (ou au branchement). Saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. L'outil "Nœud" pose un té ou un regard. Le surpresseur se place sur le branchement ou sur un nœud.</p>`;
+        <p class="vide">Pour saisir : cliquez le branchement ou un té, puis les boutons au-dessus du synoptique. "Bâtiment" ajoute un bâtiment alimenté par ce point ; saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. "Té ou regard" ajoute une dérivation. Le dessin se range tout seul. Le surpresseur se place sur le branchement ou sur un té.</p>`;
       return;
     }
     if (sel.type === "troncon") {
@@ -224,7 +255,7 @@
       el.querySelectorAll("[data-n]").forEach(inp => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
         const k = inp.dataset.n;
         if (k === "surpresseur") { for (const x of reseau.noeuds) x.surpresseur = false; n.surpresseur = inp.checked; }
-        else if (k === "type") { n.type = inp.value; if (n.type === "groupe") Object.assign(n, { debit: n.debit ?? 1, pRequise: n.pRequise ?? 3, surpresseur: false }); recalculer(); panneau(); return; }
+        else if (k === "type") { if (!syn.transformer(n.id, inp.value)) inp.value = n.type; return; }
         else if (k === "nom") n.nom = inp.value;
         else n[k] = Number(inp.value) || 0;
         recalculer();
@@ -235,7 +266,16 @@
     if (b) b.addEventListener("click", () => syn.supprimer(sel));
     CHARTE.poserIcones(el); CHARTE.poserAides(el);
   }
+  const DZ = t => { const a = reseau.noeuds.find(x => x.id === t.de), b = reseau.noeuds.find(x => x.id === t.vers); return a && b ? (Number(b.hauteur) || 0) - (Number(a.hauteur) || 0) : 0; };
   function lierTroncon(el, t) {
+    el.querySelectorAll('[data-t="longueur"]').forEach(inp => inp.addEventListener("change", () => {
+      const dz = Math.abs(DZ(t));
+      if (dz > 0 && t.longueur + 1e-9 < dz) {
+        t.longueur = Math.round(dz * 100) / 100; inp.value = t.longueur;
+        message(`Un tronçon ne peut pas être plus court que le dénivelé qu'il franchit : ${fmt(dz, 2)} m.`);
+        recalculer();
+      }
+    }));
     el.querySelectorAll("[data-t]").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
       const k = inp.dataset.t;
       if (k === "materiau") { t.materiau = inp.value || undefined; delete t.diForce; recalculer(); panneau(); return; }
@@ -268,14 +308,8 @@
     recalculer(); if (id === "pMateriau") panneau();
   });
 
-  const AIDES = { selection: "Clic : sélectionner. Glisser : déplacer. Molette : zoom.", groupe: "Clic dans le vide : nouveau bâtiment relié à la sélection.", noeud: "Clic dans le vide : nouveau nœud relié à la sélection.", relier: "Cliquez le départ, puis l'arrivée." };
-  function montrerMode(m) {
-    document.querySelectorAll(".outils [data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
-    $("aideMode").textContent = AIDES[m];
-  }
-  document.querySelectorAll(".outils [data-mode]").forEach(b => b.addEventListener("click", () => { syn.choisirMode(b.dataset.mode); montrerMode(b.dataset.mode); }));
   $("bCadrer").addEventListener("click", () => syn.cadrer());
-  function remplacer(r) { reseau = r; syn.sel = null; initAffaire(); parametres(); recalculer(); panneau(); if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false; }
+  function remplacer(r) { reseau = r; syn.normaliser(); syn.sel = null; { const s = reseau.noeuds.find(n => n.type === "source"); if (s) syn.sel = { type: "noeud", id: s.id }; } initAffaire(); parametres(); recalculer(); panneau(); if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false; }
   $("bNouveau").addEventListener("click", () => { if (confirm("Effacer le réseau en cours ?")) remplacer(vierge()); });
   $("bExemple").addEventListener("click", () => { if (!reseau.troncons.length || confirm("Remplacer le réseau en cours par l'exemple ?")) remplacer(exemple()); });
   $("bEnregistrer").addEventListener("click", () => {
@@ -465,7 +499,9 @@
   CHARTE.initAide(AIDES_PAGE);
   CHARTE.initModales({ apropos: APROPOS, synthese });
   initAffaire();
-  parametres(); montrerMode("selection"); recalculer(false); panneau();
+  syn.normaliser();
+  if (!syn.sel) { const s = reseau.noeuds.find(n => n.type === "source"); if (s) syn.sel = { type: "noeud", id: s.id }; }
+  parametres(); recalculer(false); panneau();
   let cadre = false;
   CHARTE.initOnglets("calculette_ef_vrd_onglet", id => { if (id === "reseau" && !cadre) { cadre = true; requestAnimationFrame(() => syn.cadrer()); } });
 })();

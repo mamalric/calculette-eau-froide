@@ -166,6 +166,9 @@
   const V_LIMITE = 2.0 * 1.1;
   const P_STAT_MAX = 4;    // bar au point de puisage (§ 3.1)
   const P_LOGEMENT_MIN = 1; // bar à l'entrée de chaque logement d'un collectif d'habitation (§ 3.1)
+  // Hauteur piézométrique d'au moins 3 m en tout point de mise à disposition, à l'heure de pointe
+  // (§ 3.1, note 3, qui cite l'article R. 1321-58 du code de la santé publique)
+  const P_PUISAGE_MIN = 3 * 1000 * 9.81 / 1e5;
 
   /* Perte de charge linéaire de l'eau froide (§ 3.2.1.3), formule approchée de Colebrook avec
      une rugosité de 0,1 mm : j = 6 V^1,848 / D^1,279, j en Pa/m, V en m/s, D en m. */
@@ -205,21 +208,24 @@
       tronconVers[t.vers] = t;
       fils[t.de].push(t);
     }
-    const source = reseau.noeuds.find(n => n.type === "source");
-    const atteints = new Set();
-    const ordre = []; // ordre de parcours depuis la source
-    if (source) {
-      const pile = [source.id];
+    // Un réseau peut avoir plusieurs compteurs (un par point de livraison) : chacun est la racine
+    // de son propre arbre.
+    const sources = reseau.noeuds.filter(n => n.type === "source"), source = sources[0];
+    const atteints = new Set(), racine = {};
+    const ordre = []; // ordre de parcours depuis les sources
+    for (const s of sources) {
+      const pile = [s.id];
       while (pile.length) {
         const id = pile.pop();
         if (atteints.has(id)) { erreurs.push("Le réseau contient une boucle."); continue; }
-        atteints.add(id); ordre.push(id);
+        atteints.add(id); ordre.push(id); racine[id] = s.id;
         for (const t of fils[id]) pile.push(t.vers);
       }
-    } else erreurs.push("Il manque le point d'alimentation (compteur).");
+    }
+    if (!source) erreurs.push("Il manque le point d'alimentation (compteur).");
     for (const n of reseau.noeuds) if (!atteints.has(n.id) && n.type !== "source")
       erreurs.push(`${n.nom || n.id} n'est pas relié au point d'alimentation.`);
-    return { parId, fils, tronconVers, source, ordre, atteints, erreurs };
+    return { parId, fils, tronconVers, source, sources, racine, ordre, atteints, erreurs };
   }
 
   /* Bilan des appareils en aval d'un ensemble de groupes. */
@@ -273,7 +279,7 @@
   function calculer(reseau) {
     const p = reseau.parametres;
     const a = arbre(reseau);
-    const res = { troncons: {}, noeuds: {}, alertes: [], hypotheses: [], erreurs: a.erreurs.slice(), source: null };
+    const res = { troncons: {}, noeuds: {}, alertes: [], hypotheses: [], erreurs: a.erreurs.slice(), source: null, sources: {} };
     if (!a.source) return res;
     const alerte = (niveau, texte, cible) => res.alertes.push({ niveau, texte, cible });
 
@@ -290,7 +296,7 @@
       for (const t of a.fils[id]) aval[id] = aval[id].concat(aval[t.vers]);
     }
 
-    let hypSimult = false, hypChasse = false;
+    let hypSimult = false, hypChasse = false, hypFig1 = false, hyp2ms = false;
     for (const id of a.ordre) {
       const t = a.tronconVers[id];
       if (!t) continue;
@@ -318,8 +324,10 @@
         const cat = catalogue(mat);
         if (individuel) {
           diMin = d.x + d.chasses <= 1 ? d.dminMax : diametreFigure1(d.sommeCoef);
+          if (d.x >= 2 && d.sommeCoef < 2) hypFig1 = true;
           regle = d.x <= 1 ? "tableau 1" : `figure 1 (somme des coefficients ${fmt(d.sommeCoef, 1)})`;
         } else regle = `vitesse ${fmt(vCalc, 1)} m/s (§ 3.1)`;
+        if (t.emplacement !== "colonne") hyp2ms = true;
         choix = cat.find(c => c.di >= diMin - 1e-9 && vitesse(d.q, c.di) <= vCalc + 1e-9) || null;
         if (!choix) alerte("haute", `Tronçon ${t.id} : aucun tube ${MATERIAUX[mat].nom} du DTU ne suffit (${fmt(d.q, 2)} l/s) : diamètre à choisir hors tableau.`, t.id);
       }
@@ -339,14 +347,33 @@
       }
       res.troncons[t.id] = r;
     }
+    // Règle de conception : en remontant vers le compteur, le diamètre ne diminue jamais. Un
+    // tronçon plus petit qu'un tronçon qu'il alimente est porté au diamètre de l'aval.
+    let remontes = 0;
+    for (let i = a.ordre.length - 1; i >= 0; i--) {
+      const t = a.tronconVers[a.ordre[i]], r = t && res.troncons[t.id];
+      if (!r || r.vide || !r.di) continue;
+      const diAval = Math.max(0, ...a.fils[t.vers].map(f => (res.troncons[f.id] || {}).di || 0));
+      if (r.di + 1e-9 >= diAval) continue;
+      if (t.diForce) { alerte("moyenne", `Tronçon ${t.id} : diamètre imposé (${r.tube}) plus petit que celui d'un tronçon qu'il alimente (di ${fmt(diAval, 1)} mm).`, t.id); continue; }
+      const c = catalogue(r.materiau).find(x => x.di >= diAval - 1e-9);
+      if (!c) continue;
+      Object.assign(r, { tube: c.tube, di: c.di, remonte: true, regle: r.regle + " ; porté au diamètre de l'aval" });
+      r.v = vitesse(r.q, c.di); r.j = jEauFroide(r.v, c.di);
+      r.dpLin = r.j * r.longueur; r.dpSing = r.dpLin * (Number(p.singulieres) || 0) / 100; r.dp = r.dpLin + r.dpSing;
+      remontes++;
+    }
+    if (remontes) res.hypotheses.push(`Règle de conception : en remontant vers le compteur, le diamètre ne diminue pas ; ${remontes} tronçon${remontes > 1 ? "s ont été portés" : " a été porté"} au diamètre du tronçon qu'il${remontes > 1 ? "s alimentent" : " alimente"}.`);
     if (hypSimult) res.hypotheses.push("De 2 à 5 appareils, le DTU renvoie aux installations individuelles (§ 3.2.1.2), qui donnent un diamètre mais pas de débit : pour les pertes de charge, l'outil prolonge la formule de la figure 4, plafonnée à 1.");
+    if (hyp2ms) res.hypotheses.push("Le § 3.1 fixe 2 m/s pour les canalisations en sous-sol, vide sanitaire ou local technique, et 1,5 m/s pour les colonnes montantes ; il ne dit rien des distributions d'étage : le calcul leur applique aussi 2 m/s.");
+    if (hypFig1) res.hypotheses.push("Somme des coefficients inférieure à 2 : la figure 1 commence à 2 ; le calcul retient le diamètre lu pour 2 (11 mm).");
     if (hypChasse) res.hypotheses.push("Moins de 3 robinets de chasse : le DTU commence à 3 (un seul en fonctionnement) ; l'outil en compte un seul.");
     if (p.methode === "simplifiee") res.hypotheses.push("Méthode simplifiée : elle suppose des débits de puisage inférieurs à ceux du tableau 1 (§ 3.3.1), à vérifier sur les appareils retenus. Diamètres lus dans le tableau du matériau ; les pressions sont vérifiées avec le débit de la méthode générale (tableau 1 et figure 4) et la perte de charge du § 3.2.1.3.");
 
     // Pressions, de la source vers les feuilles.
-    const src = a.source;
-    const zSrc = altitude(reseau, src);
-    res.noeuds[src.id] = { p: Number(p.pMin) || 0, pStat: Number(p.pStat) || 0, z: zSrc };
+    // Chaque compteur a ses pressions ; à défaut, celles du projet.
+    const pres = (s, k) => s[k] != null && s[k] !== "" ? Number(s[k]) || 0 : Number(p[k]) || 0;
+    for (const s of a.sources) res.noeuds[s.id] = { p: pres(s, "pMin"), pStat: pres(s, "pStat"), z: altitude(reseau, s) };
     for (const id of a.ordre) {
       const t = a.tronconVers[id];
       if (!t) continue;
@@ -359,10 +386,13 @@
     for (const id of a.ordre) {
       const n = a.parId[id], rn = res.noeuds[id];
       if (n.type !== "groupe") continue;
-      if (rn.pStat > P_STAT_MAX) alerte("moyenne", `${n.nom} : pression statique ${fmt(rn.pStat, 2)} bar, au-delà de 4 bar : réducteur de pression à prévoir (§ 3.1).`, id);
+      if (rn.pStat >= P_STAT_MAX) alerte("moyenne", `${n.nom} : pression statique ${fmt(rn.pStat, 2)} bar, qui doit rester sous 4 bar : réducteur de pression à prévoir (§ 3.1).`, id);
       if (n.logement && p.usage === "habitation" && rn.p < P_LOGEMENT_MIN)
         alerte("haute", `${n.nom} : ${fmt(rn.p, 2)} bar à l'entrée du logement, sous le minimum de 1 bar (§ 3.1).`, id);
+      if (rn.p < P_PUISAGE_MIN)
+        alerte("haute", `${n.nom} : ${fmt(rn.p, 2)} bar à l'heure de pointe, sous les 3 m de hauteur piézométrique (${fmt(P_PUISAGE_MIN, 2)} bar) exigés en tout point de puisage (§ 3.1, note 3).`, id);
     }
+    if (a.ordre.some(id => a.parId[id].type === "groupe")) res.hypotheses.push("La hauteur piézométrique de 3 m exigée en tout point de puisage (§ 3.1, note 3) est contrôlée au point de raccordement de chaque logement ou groupe d'appareils : les pertes à l'intérieur du groupe ne sont pas comptées.");
 
     // Point le plus défavorisé : le groupe d'appareils à la pression la plus basse, et son chemin.
     let crit = null;
@@ -370,17 +400,14 @@
     if (crit) {
       const n = a.parId[crit];
       res.critique = chemin(res, a.tronconVers, crit);
-      res.critique.pDepart = res.noeuds[src.id].p;
+      res.critique.pDepart = res.noeuds[res.critique.depart].p;
       res.critique.p = res.noeuds[crit].p;
-      res.critique.seuil = n.logement && p.usage === "habitation" ? P_LOGEMENT_MIN : null;
+      res.critique.seuil = n.logement && p.usage === "habitation" ? P_LOGEMENT_MIN : P_PUISAGE_MIN;
     }
 
     // Débit de pointe au point d'alimentation : premier tronçon (ou somme s'il en part plusieurs).
-    const departs = a.fils[src.id];
-    if (departs.length) {
-      const { compte } = bilanAval(aval[src.id]);
-      res.source = debitGeneral(compte);
-    }
+    for (const s of a.sources) if (a.fils[s.id].length) res.sources[s.id] = debitGeneral(bilanAval(aval[s.id]).compte);
+    res.source = a.source ? res.sources[a.source.id] || null : null;
     return res;
   }
 
@@ -404,7 +431,7 @@
     return x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  const API = { SOURCE, APPAREILS, APP, MATERIAUX, V_CALCUL, V_LIMITE, P_STAT_MAX, P_LOGEMENT_MIN,
+  const API = { SOURCE, APPAREILS, APP, MATERIAUX, V_CALCUL, V_LIMITE, P_STAT_MAX, P_LOGEMENT_MIN, P_PUISAGE_MIN,
     chassesSimultanees, simultaneite, diametreFigure1, catalogue, colonneSimplifiee, jEauFroide,
     vitesse, debitGeneral, arbre, calculer, altitude, chemin, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = API;

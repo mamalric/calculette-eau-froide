@@ -27,7 +27,7 @@
 <link rel="icon" href="favicon.ico?v=1" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
 <meta name="theme-color" content="#7da32f">
-<link rel="stylesheet" href="src/style.css?v=8">
+<link rel="stylesheet" href="src/style.css?v=22">
 <script>try{var t=localStorage.getItem('calculette_ef_theme');document.documentElement.dataset.theme=t||'light';}catch(e){}</script>
 </head>
 <body>
@@ -89,7 +89,7 @@
     <button type="button" class="bouton-icone" id="btnBibliFermer" data-ico="fermer" aria-label="Fermer"></button>
   </div>
   <div class="modale-corps">
-    <p class="hint" style="margin:0 0 14px">Un clic sur un appareil l'ajoute au logement ; le petit bouton moins en retire un. Le calcul suit en direct. Débits de base du tableau 1 du NF DTU 60.11 P1-1.</p>
+    <p class="hint" id="bibliAide" style="margin:0 0 14px">Un clic sur un appareil l'ajoute au logement ; le petit bouton moins en retire un. Le calcul suit en direct. Débits de base du tableau 1 du NF DTU 60.11 P1-1.</p>
     <div id="bibliCorps"></div>
   </div>
 </dialog>
@@ -123,7 +123,7 @@
                 <select id="pUsage"><option value="habitation">Habitation</option><option value="bureaux">Bureaux</option><option value="autre">Autre (hors domaine du DTU)</option></select></div>
               <p class="hint pleine" id="aideMethode" style="margin:0"></p>
               <label class="case pleine" style="margin:0"><input type="checkbox" id="pContinu"> Une utilisation dure plus de 15 min (exclut la méthode simplifiée, § 3.3.1)</label>
-              <div class="fld pleine"><label for="pMateriau">Matériau par défaut</label><select id="pMateriau"></select></div>
+              <div class="fld pleine"><span class="intitule">Matériau par défaut</span><div class="mat-grille large" id="pMateriau" role="group" aria-label="Matériau par défaut"></div></div>
             </div>
             <hr class="sep">
             <div class="grid3">
@@ -149,19 +149,24 @@
     <div class="grille synoptique">
       <div>
         <div class="panel">
-          <h2 data-ico="reseau">Synoptique du réseau<span class="droite"><button type="button" class="btn sec petit" id="bCadrer" data-ico="cadrer" title="Voir tout le réseau">Cadrer</button></span></h2>
+          <h2 data-ico="reseau">Synoptique du réseau<span class="droite"><button type="button" class="btn sec petit" id="bCadrer" data-ico="cadrer" title="Voir tout le réseau">Cadrer</button><label class="vue-bat" id="vueBat" hidden>Voir <select id="choixBat" aria-label="Bâtiment à voir"></select></label></span></h2>
           <div class="body">
             <div class="outils">
-              <div class="segments" role="group" aria-label="Outil de saisie">
-                <button type="button" data-mode="selection" aria-pressed="true" title="Sélectionner, déplacer (touche Échap)">Sélection</button>
-                <button type="button" data-mode="groupe" title="Clic dans le vide : pose un logement ou un groupe d'appareils, relié à l'élément sélectionné">Logement ou appareils</button>
-                <button type="button" data-mode="noeud" title="Clic dans le vide : pose un nœud de dérivation (té, pied de colonne...)">Nœud</button>
-                <button type="button" data-mode="relier" title="Cliquer le départ puis l'arrivée">Relier</button>
+              <div class="segments" role="group" aria-label="Outil">
+                <button type="button" data-outil="selection" aria-pressed="true" title="Sélectionner, déplacer un nœud avec ce qu'il alimente (touche Échap)">Sélection</button>
+                <button type="button" data-outil="tracer" title="Tracer des traits droits, horizontaux ou verticaux, de nœud en nœud">Tracer</button>
               </div>
-              <button type="button" class="btn sec petit" id="bCritique" aria-pressed="true" data-ico="jauge" title="Montrer ou cacher le chemin jusqu'au point le plus défavorisé">Chemin critique</button>
+              <button type="button" class="btn sec petit" data-action="inserer" data-ico="plus" title="Pose un nœud au milieu du tronçon sélectionné">Nœud sur le tronçon</button>
+              <button type="button" class="btn sec petit" data-action="groupe" data-ico="plus" title="Transforme le nœud en bout de ligne sélectionné en logement ou groupe d'appareils"><span class="lib">En logement</span></button>
+              <button type="button" class="btn sec petit" data-action="seul" data-ico="plus" title="Transforme le nœud en bout de ligne sélectionné en un appareil seul : un WC, un lavabo, un robinet de puisage">Appareil seul</button>
+              <button type="button" class="btn sec petit" data-action="compteur" data-ico="plus" title="Ajoute un compteur, point de livraison d'un autre bâtiment">Compteur</button>
+              <label class="affichage">Couleurs <select id="affichage" aria-label="Couleurs du synoptique">
+                <option value="critique">Réseau défavorisé</option><option value="materiau">Matériau</option><option value="diametre">Diamètre</option><option value="vitesse">Vitesse</option><option value="pression">Pression</option>
+              </select></label>
               <span class="aide" id="aideMode"></span>
             </div>
             <svg id="synoptique" aria-label="Synoptique du réseau d'eau froide"></svg>
+            <div class="legende-syn" id="legendeSyn"></div>
           </div>
         </div>
       </div>
@@ -181,6 +186,7 @@
       <div class="body">
         <div class="chiffres" id="chiffres"></div>
         <ul class="alertes" id="alertes"></ul>
+        <div class="tableau" id="blocBat" hidden><table class="res" id="tabBat"></table></div>
         <div class="grid2" style="align-items:end">
           <p class="hint pleine" id="transmission" style="margin:0"></p>
           <div><button type="button" class="btn" id="bCopierVRD" data-ico="echange">Copier le débit de pointe pour le VRD</button></div>
@@ -210,13 +216,14 @@
   <div class="noprint">Tout le calcul se fait dans le navigateur : rien n'est envoyé ni conservé ailleurs, hormis le dernier réseau et le choix du thème, gardés dans ce navigateur.</div>
 </footer>
 
-<script src="src/charte.js?v=8"></script>
-<script src="src/dtu6011.js?v=8"></script>
-<script src="src/appareils_svg.js?v=8"></script>
-<script src="src/synoptique.js?v=8"></script>
-<script src="src/charte_b27.js?v=8"></script>
-<script src="src/bilan.js?v=8"></script>
-<script src="src/note_b27.js?v=8"></script>
-<script src="src/cvc.js?v=8"></script>
+<script src="src/charte.js?v=22"></script>
+<script src="src/dtu6011.js?v=22"></script>
+<script src="src/appareils_svg.js?v=22"></script>
+<script src="src/materiaux_svg.js?v=22"></script>
+<script src="src/synoptique.js?v=22"></script>
+<script src="src/charte_b27.js?v=22"></script>
+<script src="src/bilan.js?v=22"></script>
+<script src="src/note_b27.js?v=22"></script>
+<script src="src/cvc.js?v=22"></script>
 </body>
 </html>
