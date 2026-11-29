@@ -130,9 +130,10 @@
         ["Arrivée au surpresseur", s.diBranchement ? `di ${fmt(s.diBranchement, 1)} mm, ${fmt(s.vArret, 2)} m/s au débit de pointe` : "diamètre inconnu"]
       ];
       if (s.vArret != null) {
-        lignes.push(["Réservoir à l'aspiration", s.directPossible
+        lignes.push(["Réservoir sous pression à l'aspiration", s.directPossible
           ? `pas obligatoire en raccordement direct : l'arrêt de toutes les pompes change la vitesse d'arrivée de ${fmt(s.vArret, 2)} m/s, sous 0,5 m/s (§ 15.3.5.2 a)`
-          : `<b>nécessaire</b> en raccordement direct : l'arrêt de toutes les pompes changerait la vitesse d'arrivée de ${fmt(s.vArret, 2)} m/s, au-delà de 0,5 m/s (§ 15.3.5.2 a), sauf à démontrer le critère de pression du § 15.3.5.2 b. Autre solution : bâche à l'air libre en raccordement indirect (§ 15.3.5.3).`]);
+          : `<b>nécessaire</b> en raccordement direct : l'arrêt de toutes les pompes changerait la vitesse d'arrivée de ${fmt(s.vArret, 2)} m/s, au-delà de 0,5 m/s (§ 15.3.5.2 a), sauf si le critère de pression du § 15.3.5.2 b est garanti.`]);
+        lignes.push(["Raccordement indirect", "bâche à l'air libre exigée seulement si, du fait du soutirage par le surpresseur, la pression minimale de débit ne peut pas être obtenue au point de soutirage le plus élevé, ou si l'eau du réseau public peut se mélanger à celle d'un réseau privé, outre les exigences nationales ou locales (§ 15.3.5.3)." ]);
         lignes.push(["Pompes", s.directPossible
           ? `sans réservoir, <b>${s.pompes}</b> pompes au moins de ${fmt(s.qPompe, 2)} l/s, pour que chaque démarrage ou arrêt change la vitesse d'arrivée de 0,15 m/s au plus (§ 15.3.5.2 a)`
           : "avec réservoir, le nombre de pompes n'est pas fixé par les textes : au choix du fabricant pour la plage de débit (NF EN 805, A.21)"]);
@@ -375,7 +376,7 @@
       "Diamètre de chaque tronçon : le plus petit de la gamme qui tient la vitesse de choix au débit du tronçon.",
       "Pression livrée = pression disponible au branchement, diminuée du compteur, des autres appareils, des pertes de charge et du dénivelé.",
       "Surpression = plus grand écart entre la pression requise et la pression livrée sans surpresseur, au bâtiment le plus défavorisé (NF EN 806-2, § 15.2.1 et 15.3.4).",
-      "Raccordement du surpresseur : sans réservoir à l'aspiration si la vitesse dans la conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque démarrage ou arrêt d'une pompe, ni de plus de 0,5 m/s à l'arrêt de toutes les pompes (NF EN 806-2, § 15.3.5.2)."
+      "Raccordement direct du surpresseur sans réservoir sous pression à l'aspiration si la vitesse dans la conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque démarrage ou arrêt d'une pompe, ni de plus de 0,5 m/s à l'arrêt de toutes les pompes (NF EN 806-2, § 15.3.5.2 a), ou si la tenue de la pression est garantie (§ 15.3.5.2 b, non calculé ici). Raccordement indirect par bâche à l'air libre dans les seuls cas du § 15.3.5.3, outre les exigences nationales ou locales."
     ]);
     const hyp = r.hypotheses.map(NB.remis);
     for (const m of new Set(reseau.troncons.map(t => t.materiau || p.materiau))) {
@@ -408,7 +409,8 @@
         ["Surpression", `${fmt(s.dp, 2)} bar, soit ${fmt(s.hmt, 1)} mCE, fixée par ${s.pire}`]];
       if (s.vArret != null) {
         l.push(["Conduite d'arrivée", `di ${fmt(s.diBranchement, 1)} mm, ${fmt(s.vArret, 2)} m/s au débit de pointe`]);
-        l.push(["Réservoir à l'aspiration", s.directPossible ? "non obligatoire en raccordement direct (variation de vitesse sous 0,5 m/s à l'arrêt de toutes les pompes)" : "nécessaire en raccordement direct (variation de vitesse au-delà de 0,5 m/s à l'arrêt de toutes les pompes), sauf démonstration du critère de pression du § 15.3.5.2 b ; à défaut, bâche à l'air libre en raccordement indirect (§ 15.3.5.3)"]);
+        l.push(["Réservoir sous pression à l'aspiration", s.directPossible ? "non obligatoire en raccordement direct (variation de vitesse sous 0,5 m/s à l'arrêt de toutes les pompes, § 15.3.5.2 a)" : "nécessaire en raccordement direct (variation de vitesse au-delà de 0,5 m/s à l'arrêt de toutes les pompes, § 15.3.5.2 a), sauf si le critère de pression du § 15.3.5.2 b est garanti"]);
+        l.push(["Raccordement indirect", "bâche à l'air libre exigée seulement si, du fait du soutirage par le surpresseur, la pression minimale de débit ne peut pas être obtenue au point de soutirage le plus élevé, ou si l'eau du réseau public peut se mélanger à celle d'un réseau privé, outre les exigences nationales ou locales (§ 15.3.5.3)"]);
         l.push(["Pompes", s.directPossible ? `sans réservoir, ${s.pompes} pompes au moins de ${fmt(s.qPompe, 2)} l/s chacune (palier de 0,15 m/s au plus)` : "nombre et débit unitaire à définir avec le fabricant pour couvrir la plage de débit"]);
         l.push(["Secours", "doublement des pompes à envisager si la continuité de l'alimentation l'exige (NF EN 805, A.21)"]);
         l.push(["Volume du réservoir", "à définir avec le fabricant du surpresseur"]);
@@ -418,9 +420,9 @@
     }
     const al = [...r.erreurs, ...r.alertes.map(x => x.texte)];
     if (al.length) n.encadre(al.join(" "), "Points d'attention", "info");
-    n.ouvrir();
+    return n;
   }
-  $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteVRD(); });
+  $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteVRD().ouvrir(); });
 
   /* ---------------- charte des outils B27 : pastilles, synthèse, à propos, aides */
   function resumer(qTot, s, al) {
@@ -472,7 +474,7 @@
     methode: `<p><b>Pertes de charge.</b> Formule de Darcy-Weisbach, coefficient de perte de charge par la formule de Colebrook (NF EN 805, § 7.3.2, formules 1 à 4), viscosité cinématique de l'eau 1,31 × 10<sup>-6</sup> m²/s. Rugosité de calcul k2, raccords et vannes compris, ou k1 majorée des pertes singulières (§ 7.3.3 et A.9).</p>
       <p><b>Diamètres.</b> Le plus petit tube du matériau qui tient la vitesse de choix au débit du tronçon ; plage convenable de 0,5 à 2,0 m/s (A.10).</p>
       <p><b>Pressions.</b> Pression livrée = pression de service minimale au branchement, diminuée du compteur, des autres appareils, des pertes de charge et du dénivelé.</p>
-      <p><b>Surpresseur.</b> Surpression = plus grand écart entre la pression requise et la pression livrée sans surpresseur, au bâtiment le plus défavorisé (NF EN 806-2, § 15.2.1 et 15.3.4) ; débit = débit de pointe en aval. Raccordement direct sans réservoir si la vitesse dans la conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque démarrage ou arrêt d'une pompe, ni de plus de 0,5 m/s à l'arrêt de toutes les pompes (§ 15.3.5.2). Volume du réservoir : aucune méthode dans ces textes, à définir avec le fabricant.</p>`,
+      <p><b>Surpresseur.</b> Surpression = plus grand écart entre la pression requise et la pression livrée sans surpresseur, au bâtiment le plus défavorisé (NF EN 806-2, § 15.2.1 et 15.3.4) ; débit = débit de pointe en aval. Raccordement direct sans réservoir sous pression à l'aspiration si la vitesse dans la conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque démarrage ou arrêt d'une pompe, ni de plus de 0,5 m/s à l'arrêt de toutes les pompes (§ 15.3.5.2 a), ou si la tenue de la pression est garantie (§ 15.3.5.2 b, non calculé). Raccordement indirect par bâche à l'air libre dans les seuls cas du § 15.3.5.3. Volume du réservoir : aucune méthode dans ces textes, à définir avec le fabricant.</p>`,
     sources: [
       ["Calcul hydraulique", "NF EN 805 (février 2025), § 7.3.2 (Darcy-Weisbach et Colebrook), § 7.3.3 et A.9 (rugosité k1, k2), § 7.3.4 et A.10 (vitesses), A.21 (pompes de secours)"],
       ["Viscosité de l'eau", "1,31 × 10⁻⁶ m²/s, valeur du NF DTU 60.11 P3 (août 2013)"],
@@ -490,7 +492,7 @@
     prequise: { titre: "Pression requise", texte: "<p>Pression nécessaire au point de livraison au débit de pointe, donnée par le CVC.</p>" },
     debitForce: { titre: "Débit imposé", texte: "<p>Vide : le tronçon porte la somme des débits de pointe des bâtiments en aval. Une valeur saisie la remplace.</p>" },
     vitesse: { titre: "Vitesse de choix", texte: "<p>Vitesse visée pour choisir le diamètre de chaque tronçon. La NF EN 805 donne une plage convenable de 0,5 à 2,0 m/s (A.10).</p>" },
-    dib: { titre: "Arrivée au surpresseur", texte: "<p>Diamètre intérieur de la conduite qui alimente le surpresseur. Il sert au choix du raccordement : sans réservoir, l'arrêt de toutes les pompes ne doit pas changer la vitesse dans cette conduite de plus de 0,5 m/s (NF EN 806-2, § 15.3.5.2). À 0, le diamètre du tronçon qui arrive au surpresseur est pris.</p>" }
+    dib: { titre: "Arrivée au surpresseur", texte: "<p>Diamètre intérieur de la conduite qui alimente le surpresseur. Il sert au choix du raccordement : sans réservoir sous pression à l'aspiration, l'arrêt de toutes les pompes ne doit pas changer la vitesse dans cette conduite de plus de 0,5 m/s (NF EN 806-2, § 15.3.5.2 a), à moins que la tenue de la pression soit garantie (§ 15.3.5.2 b). À 0, le diamètre du tronçon qui arrive au surpresseur est pris.</p>" }
   };
 
   /* ---------------- démarrage */
@@ -504,4 +506,21 @@
   parametres(); recalculer(false); panneau();
   let cadre = false;
   CHARTE.initOnglets("calculette_ef_vrd_onglet", id => { if (id === "reseau" && !cadre) { cadre = true; requestAnimationFrame(() => syn.cadrer()); } });
+
+  /* ---------------- pilotage par une IA : window.B27 et outils WebMCP (src/api_ia.js,
+     docs/pilotage-ia.md). Un agent lit, charge ou calcule un réseau et produit la note. */
+  function affaireIA(champs) {
+    reseau.affaire = NB.affaireParDefaut(reseau.affaire);
+    for (const [k] of NB.CHAMPS_AFFAIRE) if (champs[k] != null) reseau.affaire[k] = String(champs[k]);
+    if (champs.projet != null) reseau.projet = reseau.affaire.projet;
+    memoriser(); initAffaire();
+  }
+  if (window.B27_IA) window.B27_IA.brancherPage("vrd", {
+    cle: CLE, versionTrace: Synoptique.VERSION_TRACE,
+    reseau: () => reseau, resultat: () => resultat,
+    installer: (r, disposer) => { reseau = r; const k = disposer ? syn.disposer() : 0; remplacer(r); return k; },
+    pret: () => !!(resultat && reseau.troncons.length),
+    affaire: affaireIA,
+    note: () => noteVRD()
+  });
 })();

@@ -1,0 +1,58 @@
+# Calculettes Eau froide (outils B27)
+
+> Eau froide sanitaire : distribution intérieure selon le NF DTU 60.11 P1-1 (août 2013), lot CVC, et réseau enterré avec surpresseur selon la NF EN 805 et la NF EN 806-2, lot VRD. Un agent peut calculer, contrôler la conformité et produire la note de calcul : mêmes outils dans la page (window.B27 et WebMCP), en Node et par un serveur MCP local.
+
+Base URL: https://mamalric.github.io/calculette-eau-froide/
+
+Outil d'aide au dimensionnement à usage professionnel : il ne remplace pas le jugement de l'ingénieur, qui vérifie les hypothèses et signe la note. Rien n'est envoyé à un serveur : le calcul tourne dans le navigateur ou dans Node.
+
+## Trois façons de piloter
+
+1. Agent qui pilote un navigateur : ouvrir `cvc.html` (lot CVC) ou `vrd.html` (lot VRD), puis en JavaScript `B27.outils()` pour la liste et `await B27.appeler(nom, entree)` pour lancer un outil. Raccourcis : `B27.exemple()`, `B27.calculer(reseau)`, `B27.charger(reseau)`, `B27.lire()`, `B27.restaurer()`, `B27.note({ sortie: "ouvrir" })`. Dans un navigateur qui propose WebMCP, les mêmes outils sont déclarés par `document.modelContext.registerTool`.
+2. Agent qui exécute du code : télécharger `src/api_ia.js`, `src/dtu6011.js` et `src/en805.js` dans un même dossier (ils sont dans `src/` d'une copie du dépôt), puis `node -e "const IA = require('./api_ia.js'); console.log(JSON.stringify(IA.calculerCVC(IA.exempleCVC()).resume, null, 1))"`. Fonctions : `IA.catalogue()` (rend `{ cvc, vrd }`), `IA.exempleCVC()`, `IA.calculerCVC(reseau)`, `IA.exempleVRD()`, `IA.calculerVRD(reseau)`. Chaque `calculer` rend `{ reseau, resultat, resume }` : le réseau complété, le résultat brut du moteur et le résumé, seul à lire.
+3. Serveur MCP local (transport stdio, MCP 2026-07-28 et 2025-11-25) : cloner le dépôt https://github.com/mamalric/calculette-eau-froide puis `claude mcp add eau-froide -- node <dossier>/src/mcp_serveur.js`.
+
+## Outils
+
+- `eau_froide_catalogue` : appareils (identifiants, débits du tableau 1, unités de charge) et tubes de chaque matériau.
+- `eau_froide_cvc_exemple`, `eau_froide_vrd_exemple` : un réseau complet au bon format, à recopier.
+- `eau_froide_cvc_calculer { reseau }` : débits de pointe par compteur, diamètres, vitesses, pressions et contrôles du § 3.1 du NF DTU 60.11 P1-1.
+- `eau_froide_vrd_calculer { reseau }` : diamètres, pertes de charge, pressions livrées et surpresseur (NF EN 805, NF EN 806-2).
+- Dans la page seulement : `eau_froide_cvc_lire`, `eau_froide_cvc_charger { reseau }`, `eau_froide_cvc_restaurer`, `eau_froide_cvc_note { affaire, sortie }`, et les mêmes en `eau_froide_vrd_`.
+
+Chaque calcul rend un résumé : `conforme`, `verdict`, valeurs en unités explicites (`q_ls`, `di_mm`, `v_ms`, `p_pointe_bar`...), arrondies au millième, `point_critique`, `alertes` qui citent le paragraphe du texte, `hypotheses`, `erreurs` et `completions` (valeurs prises par défaut ou déduites).
+
+## Format des réseaux
+
+Le schéma JSON complet de chaque champ est dans `b27-outil.json` (outils `eau_froide_cvc_calculer` et `eau_froide_vrd_calculer`).
+
+- Réseau ramifié : `noeuds` (`id`, `type` : `source`, `noeud` ou `groupe`) et `troncons` (`de` côté alimentation, `vers`, `longueur` développée en m). Les coordonnées `x`, `y` sont facultatives.
+- CVC, niveaux : `parametres.etages` liste les niveaux du bas vers le haut avec leur `altitude` en m par rapport au compteur ; le champ `etage` d'un nœud est l'indice du niveau dans cette liste (0 pour le premier) et `hauteur` la hauteur du point au-dessus de son plancher. Un tronçon qui change de niveau est une colonne montante (vitesse de calcul 1,5 m/s), les autres de la distribution (2 m/s).
+- CVC, appareils : `appareils` d'un groupe compte chaque appareil par l'identifiant du catalogue (`wc` : WC à réservoir d'un logement ; `wccollectif` : WC à réservoir à usage collectif ; `urinoir` : urinoir à robinet individuel...). `nombre` multiplie le groupe. `parametres.usage` : `habitation` (contrôle de 1 bar à l'entrée de chaque groupe marqué `logement`), `bureaux`, ou `autre` (hors du domaine du DTU, signalé en alerte).
+- CVC, pressions : `pMin` et `pStat` sont les pressions au compteur du bâtiment, à l'heure de pointe et statique.
+- VRD : un seul niveau ; `hauteur` est la cote altimétrique du point en m. Un bâtiment est un `groupe` avec `debit` en l/s (le `debits_pointe[].q_ls` du CVC) et `pRequise` en bar. `pMin` est la pression au branchement ; le calcul en retranche `pCompteur` (0,3 bar par défaut) et `pAppareils` (0,2 bar par défaut), qui peuvent décider du surpresseur : les faire confirmer. Si le CVC a été calculé avec la pression après le compteur, vérifier avec l'ingénieur que la perte du compteur n'est pas comptée deux fois. `surpresseur: true` sur un nœud dit seulement où il serait placé (le branchement à défaut) : le calcul dit toujours s'il est nécessaire.
+
+## Déroulé type
+
+1. Lire `eau_froide_catalogue` et `eau_froide_cvc_exemple`.
+2. Décrire le réseau intérieur : compteurs (`type: "source"`), dérivations (`noeud`), logements ou groupes d'appareils (`groupe`, avec `appareils` par identifiant), tronçons (`de`, `vers`, `longueur` en m), niveaux dans `parametres.etages`. Les coordonnées sont facultatives : la page dispose le synoptique.
+3. `eau_froide_cvc_calculer`, corriger les erreurs, rapporter le verdict, les alertes et les completions à l'utilisateur.
+4. Pour le VRD : reporter chaque `debits_pointe[].q_ls` en `debit` du bâtiment correspondant, avec sa pression requise `pRequise`, puis `eau_froide_vrd_calculer`.
+5. Note de calcul : dans la page, `eau_froide_cvc_charger` puis `eau_froide_cvc_note` (de même pour le VRD). L'indice de la note ne change qu'à une nouvelle diffusion.
+
+## Règles pour l'agent
+
+- Ne jamais rendre un débit ou un diamètre sans le verdict, les alertes et les valeurs prises par défaut.
+- Les hypothèses (pertes singulières, pressions du distributeur, usage) sont des choix de l'ingénieur : les lui faire confirmer.
+- `charger` remplace le réseau saisi par l'utilisateur dans la page ; `restaurer` le remet.
+
+## Documents
+
+- [Description des outils](b27-outil.json): noms, rôles et schémas JSON des entrées, pages, moteurs, serveur MCP
+- [Calculette CVC](cvc.html): distribution intérieure, NF DTU 60.11 P1-1
+- [Calculette VRD](vrd.html): réseau enterré et surpresseur, NF EN 805 et NF EN 806-2
+- [Module des outils](src/api_ia.js): schémas, calcul et résumé, page et Node
+- [Moteur NF DTU 60.11](src/dtu6011.js): valeurs relevées dans le texte, source rappelée sur chacune
+- [Moteur NF EN 805](src/en805.js): Colebrook-White, surpresseur
+- [Serveur MCP](src/mcp_serveur.js): stdio, sans dépendance
+- [Convention commune](docs/pilotage-ia.md): comment rendre une calculette B27 pilotable par une IA

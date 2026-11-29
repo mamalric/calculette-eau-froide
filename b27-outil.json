@@ -1,0 +1,1237 @@
+{
+ "convention": "b27-outil 1",
+ "id": "calculette-eau-froide",
+ "nom": "Calculettes Eau froide",
+ "version": "1",
+ "url": "https://mamalric.github.io/calculette-eau-froide/",
+ "description": "Eau froide sanitaire : distribution intérieure selon le NF DTU 60.11 P1-1 (août 2013), lot CVC, et réseau enterré avec surpresseur selon la NF EN 805 et la NF EN 806-2, lot VRD. Le CVC transmet un débit de pointe par point de livraison au VRD.",
+ "avertissement": "Outil d'aide au dimensionnement à usage professionnel : il ne remplace pas le jugement de l'ingénieur, qui vérifie les hypothèses et signe la note.",
+ "pages": [
+  {
+   "url": "https://mamalric.github.io/calculette-eau-froide/cvc.html",
+   "volet": "cvc",
+   "titre": "Dimensionnement Eau froide sanitaire (CVC)",
+   "api": "window.B27",
+   "webmcp": true
+  },
+  {
+   "url": "https://mamalric.github.io/calculette-eau-froide/vrd.html",
+   "volet": "vrd",
+   "titre": "Réseau d'eau potable et surpresseur (VRD)",
+   "api": "window.B27",
+   "webmcp": true
+  }
+ ],
+ "moteurs": [
+  {
+   "fichier": "src/api_ia.js",
+   "global": "B27_IA",
+   "node": "require('./src/api_ia.js')",
+   "role": "outils, schémas, calcul et résumé"
+  },
+  {
+   "fichier": "src/dtu6011.js",
+   "global": "DTU6011",
+   "node": "require('./src/dtu6011.js')",
+   "role": "moteur NF DTU 60.11 P1-1"
+  },
+  {
+   "fichier": "src/en805.js",
+   "global": "EN805",
+   "node": "require('./src/en805.js')",
+   "role": "moteur NF EN 805 et NF EN 806-2"
+  }
+ ],
+ "mcp": {
+  "transport": "stdio",
+  "commande": "node src/mcp_serveur.js",
+  "versions": [
+   "2026-07-28",
+   "2025-11-25"
+  ]
+ },
+ "outils": [
+  {
+   "name": "eau_froide_catalogue",
+   "title": "Catalogue des appareils et des tubes",
+   "description": "Rend les appareils sanitaires (identifiants, débits de base du tableau 1 et unités de charge du NF DTU 60.11 P1-1) et les matériaux avec leurs tubes, pour le volet CVC et le volet VRD. À lire avant de saisir un réseau.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "partout",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_exemple",
+   "title": "Exemple de réseau CVC",
+   "description": "Rend un réseau d'eau froide intérieur complet (petit collectif R+3) au format attendu par eau_froide_cvc_calculer : modèle à recopier.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "partout",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_calculer",
+   "title": "Calculer l'eau froide intérieure (NF DTU 60.11)",
+   "description": "Dimensionne la distribution intérieure d'eau froide, du compteur aux appareils, selon le NF DTU 60.11 P1-1 (août 2013) : débits de pointe par compteur, diamètres, vitesses, pertes de charge, pressions à l'heure de pointe, contrôles du § 3.1 (vitesse limite, 1 bar par logement, 3 m de hauteur piézométrique, 4 bar statique). Rend conforme, verdict, alertes citées et hypothèses. Ne modifie rien.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "reseau"
+    ],
+    "properties": {
+     "reseau": {
+      "type": "object",
+      "description": "Réseau d'eau froide intérieur ramifié (arbre) : un ou plusieurs compteurs (type source), des nœuds de dérivation, des groupes d'appareils (logements, blocs sanitaires ou appareil seul) et les tronçons qui les relient. Les coordonnées x et y sont facultatives : la page dispose le synoptique elle-même.",
+      "required": [
+       "noeuds",
+       "troncons"
+      ],
+      "properties": {
+       "projet": {
+        "type": "string",
+        "description": "Nom de l'affaire."
+       },
+       "parametres": {
+        "type": "object",
+        "description": "Paramètres du projet ; chaque valeur absente prend sa valeur par défaut.",
+        "properties": {
+         "methode": {
+          "type": "string",
+          "enum": [
+           "generale",
+           "simplifiee"
+          ],
+          "default": "generale",
+          "description": "Méthode générale (§ 3.2) ou simplifiée (§ 3.3, exclue si une utilisation dure plus de 15 min)."
+         },
+         "materiau": {
+          "type": "string",
+          "enum": [
+           "cuivre",
+           "inox",
+           "pvcc63",
+           "pvcc4",
+           "pex",
+           "ppr",
+           "multicouche",
+           "galva"
+          ],
+          "default": "cuivre",
+          "description": "Matériau par défaut des tronçons (tableaux 4 à 11)."
+         },
+         "pMin": {
+          "type": "number",
+          "default": 3,
+          "description": "Pression disponible au compteur à l'heure de pointe, en bar (donnée du distributeur)."
+         },
+         "pStat": {
+          "type": "number",
+          "default": 4,
+          "description": "Pression statique au compteur, en bar."
+         },
+         "singulieres": {
+          "type": "number",
+          "default": 10,
+          "description": "Pertes singulières en % des pertes linéaires : choix du projeteur, le DTU n'en fixe pas la valeur."
+         },
+         "usage": {
+          "type": "string",
+          "enum": [
+           "habitation",
+           "bureaux",
+           "autre"
+          ],
+          "default": "habitation",
+          "description": "autre : hors du domaine du DTU (§ 1), calcul par analogie signalé en alerte."
+         },
+         "continu": {
+          "type": "boolean",
+          "default": false,
+          "description": "Une utilisation dure plus de 15 min (exclut la méthode simplifiée, § 3.3.1)."
+         },
+         "etages": {
+          "type": "array",
+          "description": "Niveaux du bas vers le haut ; l'indice sert de champ etage aux nœuds.",
+          "items": {
+           "type": "object",
+           "required": [
+            "nom",
+            "altitude"
+           ],
+           "properties": {
+            "nom": {
+             "type": "string"
+            },
+            "altitude": {
+             "type": "number",
+             "description": "Altitude du plancher en m, par rapport au compteur."
+            }
+           }
+          }
+         }
+        }
+       },
+       "noeuds": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "id",
+          "type"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "nom": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string",
+           "enum": [
+            "source",
+            "noeud",
+            "groupe"
+           ],
+           "description": "source : compteur (point de livraison) ; noeud : dérivation ; groupe : appareils desservis."
+          },
+          "etage": {
+           "type": "integer",
+           "minimum": 0,
+           "default": 0,
+           "description": "Indice du niveau dans parametres.etages."
+          },
+          "hauteur": {
+           "type": "number",
+           "default": 0,
+           "description": "Hauteur du point au-dessus de son plancher, en m."
+          },
+          "appareils": {
+           "type": "object",
+           "description": "Groupe : nombre de chaque appareil, par identifiant.",
+           "properties": {
+            "evier": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Évier : 0.2 l/s (tableau 1)"
+            },
+            "lavabo": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lavabo : 0.2 l/s (tableau 1)"
+            },
+            "lavemain": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-mains : 0.1 l/s (tableau 1)"
+            },
+            "bidet": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Bidet : 0.2 l/s (tableau 1)"
+            },
+            "baignoire": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Baignoire (≤ 150 l) : 0.33 l/s (tableau 1)"
+            },
+            "douche": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Douche : 0.2 l/s (tableau 1)"
+            },
+            "wc": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à réservoir de chasse : 0.12 l/s (tableau 1)"
+            },
+            "wccollectif": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à réservoir, usage collectif : 0.12 l/s (tableau 1)"
+            },
+            "wcrobinet": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à robinet de chasse : 1.5 l/s (tableau 1)"
+            },
+            "urinoir": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Urinoir à robinet individuel : 0.15 l/s (tableau 1)"
+            },
+            "urinoirsiph": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Urinoir à action siphonique : 0.5 l/s (tableau 1)"
+            },
+            "lavelinge": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-linge : 0.2 l/s (tableau 1)"
+            },
+            "lavevaisselle": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-vaisselle : 0.1 l/s (tableau 1)"
+            },
+            "bac": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Bac à laver : 0.33 l/s (tableau 1)"
+            },
+            "poste12": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Poste d'eau, robinet ½ : 0.33 l/s (tableau 1)"
+            },
+            "poste34": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Poste d'eau, robinet ¾ : 0.42 l/s (tableau 1)"
+            }
+           },
+           "additionalProperties": false
+          },
+          "nombre": {
+           "type": "integer",
+           "minimum": 1,
+           "default": 1,
+           "description": "Groupe : nombre de groupes identiques desservis depuis ce point."
+          },
+          "logement": {
+           "type": "boolean",
+           "description": "Groupe : entrée d'un logement, où le § 3.1 demande 1 bar au moins en collectif d'habitation. Par défaut vrai en habitation, sauf pour un appareil seul."
+          },
+          "seul": {
+           "type": "boolean",
+           "description": "Groupe réduit à un appareil seul (un WC, un lavabo...)."
+          },
+          "batiment": {
+           "type": "string",
+           "description": "Nœud : entrée d'un bâtiment de ce nom ; son débit de pointe est donné à part."
+          },
+          "pMin": {
+           "type": "number",
+           "description": "Source : pression de pointe propre à ce compteur, en bar (sinon celle du projet)."
+          },
+          "pStat": {
+           "type": "number",
+           "description": "Source : pression statique propre à ce compteur, en bar."
+          },
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "troncons": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "de",
+          "vers",
+          "longueur"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "description": "Identifiant ; T1, T2... par défaut."
+          },
+          "de": {
+           "type": "string",
+           "description": "Nœud amont (côté compteur)."
+          },
+          "vers": {
+           "type": "string",
+           "description": "Nœud aval."
+          },
+          "longueur": {
+           "type": "number",
+           "minimum": 0,
+           "description": "Longueur développée en m."
+          },
+          "materiau": {
+           "type": "string",
+           "enum": [
+            "cuivre",
+            "inox",
+            "pvcc63",
+            "pvcc4",
+            "pex",
+            "ppr",
+            "multicouche",
+            "galva"
+           ],
+           "description": "Matériau propre au tronçon (sinon celui du projet)."
+          },
+          "diForce": {
+           "type": "number",
+           "description": "Diamètre intérieur imposé en mm, pris dans le catalogue du matériau."
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "lieu": "partout",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_exemple",
+   "title": "Exemple de réseau VRD",
+   "description": "Rend un réseau d'eau potable enterré complet (trois bâtiments et un surpresseur) au format attendu par eau_froide_vrd_calculer.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "partout",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_calculer",
+   "title": "Calculer le réseau enterré et le surpresseur (NF EN 805)",
+   "description": "Dimensionne le réseau d'eau potable enterré, du branchement aux bâtiments, selon la NF EN 805 et la NF EN 806-2 : diamètres, vitesses, pertes de charge (Colebrook-White), pressions livrées et surpresseur (surpression, HMT, raccordement direct, nombre de pompes). Les débits des bâtiments viennent du volet CVC (debits_pointe). Ne modifie rien.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "reseau"
+    ],
+    "properties": {
+     "reseau": {
+      "type": "object",
+      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Les coordonnées x et y sont facultatives.",
+      "required": [
+       "noeuds",
+       "troncons"
+      ],
+      "properties": {
+       "projet": {
+        "type": "string"
+       },
+       "parametres": {
+        "type": "object",
+        "description": "Paramètres du projet ; chaque valeur absente prend sa valeur par défaut.",
+        "properties": {
+         "materiau": {
+          "type": "string",
+          "enum": [
+           "pe11",
+           "pe17",
+           "fonte"
+          ],
+          "default": "pe11",
+          "description": "Matériau par défaut. Diamètres intérieurs du PEHD estimés (DE/SDR), à recaler sur la fiche du fabricant."
+         },
+         "k": {
+          "type": "number",
+          "default": 0.4,
+          "description": "Rugosité de calcul en mm (NF EN 805, § 7.3.3)."
+         },
+         "singulieres": {
+          "type": "number",
+          "default": 0,
+          "description": "Pertes singulières en % des pertes linéaires."
+         },
+         "vMax": {
+          "type": "number",
+          "default": 1.5,
+          "description": "Vitesse de choix des diamètres en m/s (plage 0,5 à 2,0 m/s de la NF EN 805, A.10)."
+         },
+         "pMin": {
+          "type": "number",
+          "default": 2.5,
+          "description": "Pression au branchement à l'heure de pointe, en bar."
+         },
+         "pStat": {
+          "type": "number",
+          "default": 4,
+          "description": "Pression statique au branchement, en bar."
+         },
+         "pCompteur": {
+          "type": "number",
+          "default": 0.3,
+          "description": "Perte de charge du compteur, en bar."
+         },
+         "pAppareils": {
+          "type": "number",
+          "default": 0.2,
+          "description": "Pertes des appareils du branchement (clapet, filtre), en bar."
+         },
+         "diBranchement": {
+          "type": "number",
+          "default": 0,
+          "description": "Diamètre intérieur de la conduite qui arrive au surpresseur, en mm (0 : celui du premier départ)."
+         }
+        }
+       },
+       "noeuds": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "id",
+          "type"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "nom": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string",
+           "enum": [
+            "source",
+            "noeud",
+            "groupe"
+           ],
+           "description": "source : branchement ; noeud : té ; groupe : bâtiment desservi."
+          },
+          "hauteur": {
+           "type": "number",
+           "default": 0,
+           "description": "Cote altimétrique du point, en m."
+          },
+          "debit": {
+           "type": "number",
+           "description": "Bâtiment : débit de pointe transmis par le CVC, en l/s."
+          },
+          "pRequise": {
+           "type": "number",
+           "description": "Bâtiment : pression requise à son entrée, en bar."
+          },
+          "surpresseur": {
+           "type": "boolean",
+           "description": "Le surpresseur est à ce point (branchement ou té)."
+          },
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "troncons": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "de",
+          "vers",
+          "longueur"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "de": {
+           "type": "string"
+          },
+          "vers": {
+           "type": "string"
+          },
+          "longueur": {
+           "type": "number",
+           "minimum": 0,
+           "description": "Longueur en m."
+          },
+          "materiau": {
+           "type": "string",
+           "enum": [
+            "pe11",
+            "pe17",
+            "fonte"
+           ]
+          },
+          "diForce": {
+           "type": "number",
+           "description": "Diamètre intérieur imposé, en mm."
+          },
+          "debitForce": {
+           "type": "number",
+           "description": "Débit imposé sur le tronçon, en l/s (remplace la somme des bâtiments en aval)."
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "lieu": "partout",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_lire",
+   "title": "Lire le réseau CVC de la page",
+   "description": "Rend le réseau CVC affiché dans la page (celui que l'utilisateur a saisi) et le résumé de son calcul.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_charger",
+   "title": "Charger un réseau CVC dans la page",
+   "description": "Remplace le réseau CVC de la page par celui donné, dispose le synoptique s'il n'a pas de coordonnées, recalcule et rend le résumé. Le réseau remplacé reste récupérable par eau_froide_cvc_restaurer.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "reseau"
+    ],
+    "properties": {
+     "reseau": {
+      "type": "object",
+      "description": "Réseau d'eau froide intérieur ramifié (arbre) : un ou plusieurs compteurs (type source), des nœuds de dérivation, des groupes d'appareils (logements, blocs sanitaires ou appareil seul) et les tronçons qui les relient. Les coordonnées x et y sont facultatives : la page dispose le synoptique elle-même.",
+      "required": [
+       "noeuds",
+       "troncons"
+      ],
+      "properties": {
+       "projet": {
+        "type": "string",
+        "description": "Nom de l'affaire."
+       },
+       "parametres": {
+        "type": "object",
+        "description": "Paramètres du projet ; chaque valeur absente prend sa valeur par défaut.",
+        "properties": {
+         "methode": {
+          "type": "string",
+          "enum": [
+           "generale",
+           "simplifiee"
+          ],
+          "default": "generale",
+          "description": "Méthode générale (§ 3.2) ou simplifiée (§ 3.3, exclue si une utilisation dure plus de 15 min)."
+         },
+         "materiau": {
+          "type": "string",
+          "enum": [
+           "cuivre",
+           "inox",
+           "pvcc63",
+           "pvcc4",
+           "pex",
+           "ppr",
+           "multicouche",
+           "galva"
+          ],
+          "default": "cuivre",
+          "description": "Matériau par défaut des tronçons (tableaux 4 à 11)."
+         },
+         "pMin": {
+          "type": "number",
+          "default": 3,
+          "description": "Pression disponible au compteur à l'heure de pointe, en bar (donnée du distributeur)."
+         },
+         "pStat": {
+          "type": "number",
+          "default": 4,
+          "description": "Pression statique au compteur, en bar."
+         },
+         "singulieres": {
+          "type": "number",
+          "default": 10,
+          "description": "Pertes singulières en % des pertes linéaires : choix du projeteur, le DTU n'en fixe pas la valeur."
+         },
+         "usage": {
+          "type": "string",
+          "enum": [
+           "habitation",
+           "bureaux",
+           "autre"
+          ],
+          "default": "habitation",
+          "description": "autre : hors du domaine du DTU (§ 1), calcul par analogie signalé en alerte."
+         },
+         "continu": {
+          "type": "boolean",
+          "default": false,
+          "description": "Une utilisation dure plus de 15 min (exclut la méthode simplifiée, § 3.3.1)."
+         },
+         "etages": {
+          "type": "array",
+          "description": "Niveaux du bas vers le haut ; l'indice sert de champ etage aux nœuds.",
+          "items": {
+           "type": "object",
+           "required": [
+            "nom",
+            "altitude"
+           ],
+           "properties": {
+            "nom": {
+             "type": "string"
+            },
+            "altitude": {
+             "type": "number",
+             "description": "Altitude du plancher en m, par rapport au compteur."
+            }
+           }
+          }
+         }
+        }
+       },
+       "noeuds": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "id",
+          "type"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "nom": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string",
+           "enum": [
+            "source",
+            "noeud",
+            "groupe"
+           ],
+           "description": "source : compteur (point de livraison) ; noeud : dérivation ; groupe : appareils desservis."
+          },
+          "etage": {
+           "type": "integer",
+           "minimum": 0,
+           "default": 0,
+           "description": "Indice du niveau dans parametres.etages."
+          },
+          "hauteur": {
+           "type": "number",
+           "default": 0,
+           "description": "Hauteur du point au-dessus de son plancher, en m."
+          },
+          "appareils": {
+           "type": "object",
+           "description": "Groupe : nombre de chaque appareil, par identifiant.",
+           "properties": {
+            "evier": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Évier : 0.2 l/s (tableau 1)"
+            },
+            "lavabo": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lavabo : 0.2 l/s (tableau 1)"
+            },
+            "lavemain": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-mains : 0.1 l/s (tableau 1)"
+            },
+            "bidet": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Bidet : 0.2 l/s (tableau 1)"
+            },
+            "baignoire": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Baignoire (≤ 150 l) : 0.33 l/s (tableau 1)"
+            },
+            "douche": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Douche : 0.2 l/s (tableau 1)"
+            },
+            "wc": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à réservoir de chasse : 0.12 l/s (tableau 1)"
+            },
+            "wccollectif": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à réservoir, usage collectif : 0.12 l/s (tableau 1)"
+            },
+            "wcrobinet": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "WC à robinet de chasse : 1.5 l/s (tableau 1)"
+            },
+            "urinoir": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Urinoir à robinet individuel : 0.15 l/s (tableau 1)"
+            },
+            "urinoirsiph": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Urinoir à action siphonique : 0.5 l/s (tableau 1)"
+            },
+            "lavelinge": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-linge : 0.2 l/s (tableau 1)"
+            },
+            "lavevaisselle": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Lave-vaisselle : 0.1 l/s (tableau 1)"
+            },
+            "bac": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Bac à laver : 0.33 l/s (tableau 1)"
+            },
+            "poste12": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Poste d'eau, robinet ½ : 0.33 l/s (tableau 1)"
+            },
+            "poste34": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Poste d'eau, robinet ¾ : 0.42 l/s (tableau 1)"
+            }
+           },
+           "additionalProperties": false
+          },
+          "nombre": {
+           "type": "integer",
+           "minimum": 1,
+           "default": 1,
+           "description": "Groupe : nombre de groupes identiques desservis depuis ce point."
+          },
+          "logement": {
+           "type": "boolean",
+           "description": "Groupe : entrée d'un logement, où le § 3.1 demande 1 bar au moins en collectif d'habitation. Par défaut vrai en habitation, sauf pour un appareil seul."
+          },
+          "seul": {
+           "type": "boolean",
+           "description": "Groupe réduit à un appareil seul (un WC, un lavabo...)."
+          },
+          "batiment": {
+           "type": "string",
+           "description": "Nœud : entrée d'un bâtiment de ce nom ; son débit de pointe est donné à part."
+          },
+          "pMin": {
+           "type": "number",
+           "description": "Source : pression de pointe propre à ce compteur, en bar (sinon celle du projet)."
+          },
+          "pStat": {
+           "type": "number",
+           "description": "Source : pression statique propre à ce compteur, en bar."
+          },
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "troncons": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "de",
+          "vers",
+          "longueur"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "description": "Identifiant ; T1, T2... par défaut."
+          },
+          "de": {
+           "type": "string",
+           "description": "Nœud amont (côté compteur)."
+          },
+          "vers": {
+           "type": "string",
+           "description": "Nœud aval."
+          },
+          "longueur": {
+           "type": "number",
+           "minimum": 0,
+           "description": "Longueur développée en m."
+          },
+          "materiau": {
+           "type": "string",
+           "enum": [
+            "cuivre",
+            "inox",
+            "pvcc63",
+            "pvcc4",
+            "pex",
+            "ppr",
+            "multicouche",
+            "galva"
+           ],
+           "description": "Matériau propre au tronçon (sinon celui du projet)."
+          },
+          "diForce": {
+           "type": "number",
+           "description": "Diamètre intérieur imposé en mm, pris dans le catalogue du matériau."
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_restaurer",
+   "title": "Restaurer le réseau CVC d'avant",
+   "description": "Remet dans la page le réseau CVC qu'avait remplacé le dernier eau_froide_cvc_charger.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_cvc_note",
+   "title": "Note de calcul CVC",
+   "description": "Produit la note de calcul CVC à la charte B27 (page de garde, hypothèses, synoptique, tableaux, conclusion) pour le réseau de la page, à imprimer en PDF depuis le navigateur. Option affaire : champs de la page de garde (projet, lieu, phase, numero, reference, date, indice, moa, moaAdresse, archi, archiAdresse, etabli, verifie). L'indice ne change qu'à une nouvelle diffusion.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "affaire": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Champs de la page de garde à reprendre (ils restent enregistrés dans la page)."
+     },
+     "sortie": {
+      "type": "string",
+      "enum": [
+       "ouvrir",
+       "telecharger",
+       "html",
+       "resume"
+      ],
+      "default": "ouvrir",
+      "description": "ouvrir : la note s'ouvre dans un nouvel onglet (enregistrée en fichier si le navigateur bloque la fenêtre) ; telecharger : fichier .html ; html : rend le HTML complet ; resume : titre, nom de fichier et sommaire seulement."
+     }
+    }
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_lire",
+   "title": "Lire le réseau VRD de la page",
+   "description": "Rend le réseau VRD affiché dans la page (celui que l'utilisateur a saisi) et le résumé de son calcul.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_charger",
+   "title": "Charger un réseau VRD dans la page",
+   "description": "Remplace le réseau VRD de la page par celui donné, dispose le synoptique s'il n'a pas de coordonnées, recalcule et rend le résumé. Le réseau remplacé reste récupérable par eau_froide_vrd_restaurer.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "reseau"
+    ],
+    "properties": {
+     "reseau": {
+      "type": "object",
+      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Les coordonnées x et y sont facultatives.",
+      "required": [
+       "noeuds",
+       "troncons"
+      ],
+      "properties": {
+       "projet": {
+        "type": "string"
+       },
+       "parametres": {
+        "type": "object",
+        "description": "Paramètres du projet ; chaque valeur absente prend sa valeur par défaut.",
+        "properties": {
+         "materiau": {
+          "type": "string",
+          "enum": [
+           "pe11",
+           "pe17",
+           "fonte"
+          ],
+          "default": "pe11",
+          "description": "Matériau par défaut. Diamètres intérieurs du PEHD estimés (DE/SDR), à recaler sur la fiche du fabricant."
+         },
+         "k": {
+          "type": "number",
+          "default": 0.4,
+          "description": "Rugosité de calcul en mm (NF EN 805, § 7.3.3)."
+         },
+         "singulieres": {
+          "type": "number",
+          "default": 0,
+          "description": "Pertes singulières en % des pertes linéaires."
+         },
+         "vMax": {
+          "type": "number",
+          "default": 1.5,
+          "description": "Vitesse de choix des diamètres en m/s (plage 0,5 à 2,0 m/s de la NF EN 805, A.10)."
+         },
+         "pMin": {
+          "type": "number",
+          "default": 2.5,
+          "description": "Pression au branchement à l'heure de pointe, en bar."
+         },
+         "pStat": {
+          "type": "number",
+          "default": 4,
+          "description": "Pression statique au branchement, en bar."
+         },
+         "pCompteur": {
+          "type": "number",
+          "default": 0.3,
+          "description": "Perte de charge du compteur, en bar."
+         },
+         "pAppareils": {
+          "type": "number",
+          "default": 0.2,
+          "description": "Pertes des appareils du branchement (clapet, filtre), en bar."
+         },
+         "diBranchement": {
+          "type": "number",
+          "default": 0,
+          "description": "Diamètre intérieur de la conduite qui arrive au surpresseur, en mm (0 : celui du premier départ)."
+         }
+        }
+       },
+       "noeuds": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "id",
+          "type"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "nom": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string",
+           "enum": [
+            "source",
+            "noeud",
+            "groupe"
+           ],
+           "description": "source : branchement ; noeud : té ; groupe : bâtiment desservi."
+          },
+          "hauteur": {
+           "type": "number",
+           "default": 0,
+           "description": "Cote altimétrique du point, en m."
+          },
+          "debit": {
+           "type": "number",
+           "description": "Bâtiment : débit de pointe transmis par le CVC, en l/s."
+          },
+          "pRequise": {
+           "type": "number",
+           "description": "Bâtiment : pression requise à son entrée, en bar."
+          },
+          "surpresseur": {
+           "type": "boolean",
+           "description": "Le surpresseur est à ce point (branchement ou té)."
+          },
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          }
+         }
+        }
+       },
+       "troncons": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "de",
+          "vers",
+          "longueur"
+         ],
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "de": {
+           "type": "string"
+          },
+          "vers": {
+           "type": "string"
+          },
+          "longueur": {
+           "type": "number",
+           "minimum": 0,
+           "description": "Longueur en m."
+          },
+          "materiau": {
+           "type": "string",
+           "enum": [
+            "pe11",
+            "pe17",
+            "fonte"
+           ]
+          },
+          "diForce": {
+           "type": "number",
+           "description": "Diamètre intérieur imposé, en mm."
+          },
+          "debitForce": {
+           "type": "number",
+           "description": "Débit imposé sur le tronçon, en l/s (remplace la somme des bâtiments en aval)."
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_restaurer",
+   "title": "Restaurer le réseau VRD d'avant",
+   "description": "Remet dans la page le réseau VRD qu'avait remplacé le dernier eau_froide_vrd_charger.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "eau_froide_vrd_note",
+   "title": "Note de calcul VRD",
+   "description": "Produit la note de calcul VRD à la charte B27 (page de garde, hypothèses, synoptique, tableaux, conclusion) pour le réseau de la page, à imprimer en PDF depuis le navigateur. Option affaire : champs de la page de garde (projet, lieu, phase, numero, reference, date, indice, moa, moaAdresse, archi, archiAdresse, etabli, verifie). L'indice ne change qu'à une nouvelle diffusion.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "affaire": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Champs de la page de garde à reprendre (ils restent enregistrés dans la page)."
+     },
+     "sortie": {
+      "type": "string",
+      "enum": [
+       "ouvrir",
+       "telecharger",
+       "html",
+       "resume"
+      ],
+      "default": "ouvrir",
+      "description": "ouvrir : la note s'ouvre dans un nouvel onglet (enregistrée en fichier si le navigateur bloque la fenêtre) ; telecharger : fichier .html ; html : rend le HTML complet ; resume : titre, nom de fichier et sommaire seulement."
+     }
+    }
+   },
+   "lieu": "page",
+   "annotations": {
+    "readOnlyHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  }
+ ]
+}

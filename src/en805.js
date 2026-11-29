@@ -176,7 +176,8 @@
       const aval = new Set(), pile2 = [siege.id];
       while (pile2.length) { const id = pile2.pop(); aval.add(id); for (const t of fils[id]) pile2.push(t.vers); }
       for (const id of aval) { res.noeuds[id].pAvecSurp = res.noeuds[id].p + s.dp; res.noeuds[id].pStatSurp = res.noeuds[id].pStat + s.dp; }
-      // Raccordement direct sans réservoir à l'aspiration (§ 15.3.5.2 a) : la vitesse dans la
+      // Raccordement direct sans réservoir sous pression à l'aspiration, critère de vitesse (§ 15.3.5.2 a ;
+      // l'autre voie, le critère de pression du b, n'est pas calculée) : la vitesse dans la
       // conduite d'arrivée ne varie pas de plus de 0,15 m/s à chaque mise en route d'une pompe,
       // ni de plus de 0,5 m/s si toutes les pompes s'arrêtent.
       let diB = Number(p.diBranchement) || 0;

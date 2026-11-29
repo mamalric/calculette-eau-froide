@@ -2,8 +2,8 @@
  "format": "carte-projet 1",
  "titre": "Calculette Eau froide : le parcours de l'utilisateur",
  "sous_titre": [
-  "Version 4, validée le 2026-11-28",
-  "Version 3, avec le synoptique tracé à angle droit, de nœud à nœud, et ses affichages, demandés par Marius."
+  "Version 5, brouillon du 2026-11-29 (version 4 validée le 2026-11-28)",
+  "Version 5 : pilotage par une IA ajouté, demandé par Marius, à valider."
  ],
  "titre_pos": [
   40.0,
@@ -291,6 +291,19 @@
     "tracé à angle droit, de nœud à nœud, sans chevauchement ; couleurs par paramètre ; plusieurs bâtiments et compteurs ; niveaux à agrandir"
    ],
    "note": "compteurs et niveaux le 2026-11-29"
+  },
+  {
+   "id": "s3",
+   "x": 380.0,
+   "y": 880.0,
+   "l": 300.0,
+   "h": 80.0,
+   "etat": "en_cours",
+   "titre": "Pilotage par une IA",
+   "texte": [
+    "calcul, contrôle, note par un agent"
+   ],
+   "note": "window.B27, WebMCP, llms.txt, serveur MCP"
   }
  ],
  "textes": [
@@ -454,6 +467,22 @@
    "libelle": "",
    "pointille": false,
    "points": []
+  },
+  {
+   "de": "s3",
+   "vers": "s1",
+   "libelle": "",
+   "pointille": false,
+   "points": [
+    [
+     530.0,
+     990.0
+    ],
+    [
+     1655.0,
+     990.0
+    ]
+   ]
   }
  ]
 }

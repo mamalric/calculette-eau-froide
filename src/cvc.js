@@ -773,9 +773,9 @@
     n.titre1("Conclusion");
     if (cs.length > 1) n.encadre(`débits de pointe d'eau froide, un par point de livraison : ${cs.map(c => `${c.n.nom || "compteur"} **${fmt(c.d.q, 2)} l/s** (${fmt(c.d.q * 3.6, 2)} m³/h, ${APP_N(c.d.x + c.d.chasses)})`).join(" ; ")}, transmis au lot VRD pour le dimensionnement des branchements et du réseau extérieur.` + (al.length ? "" : " Les vitesses et les pressions respectent le § 3.1 du NF DTU 60.11 P1-1."), "Retenu", "ok");
     else if (s) n.encadre(`débit de pointe d'eau froide au compteur de **${fmt(s.q, 2)} l/s** (${fmt(s.q * 3.6, 2)} m³/h) pour ${s.x + s.chasses} appareils, transmis au lot VRD pour le dimensionnement du branchement et du réseau extérieur.` + (al.length ? "" : " Les vitesses et les pressions respectent le § 3.1 du NF DTU 60.11 P1-1."), "Retenu", "ok");
-    n.ouvrir();
+    return n;
   }
-  $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteCVC(); });
+  $("bNote").addEventListener("click", () => { if (!resultat || !reseau.troncons.length) { message("Rien à mettre dans la note : saisissez d'abord le réseau."); return; } noteCVC().ouvrir(); });
 
   /* ---------------- charte des outils B27 : pastilles, synthèse, à propos, aides */
   function resumer(s, pire, al) {
@@ -863,4 +863,21 @@
   panneau();
   let cadre = false;
   CHARTE.initOnglets("calculette_ef_cvc_onglet", id => { if (id === "reseau" && !cadre) { cadre = true; requestAnimationFrame(() => syn.cadrer()); } });
+
+  /* ---------------- pilotage par une IA : window.B27 et outils WebMCP (src/api_ia.js,
+     docs/pilotage-ia.md). Un agent lit, charge ou calcule un réseau et produit la note. */
+  function affaireIA(champs) {
+    reseau.affaire = NB.affaireParDefaut(reseau.affaire);
+    for (const [k] of NB.CHAMPS_AFFAIRE) if (champs[k] != null) reseau.affaire[k] = String(champs[k]);
+    if (champs.projet != null) reseau.projet = reseau.affaire.projet;
+    memoriser(); initAffaire();
+  }
+  if (window.B27_IA) window.B27_IA.brancherPage("cvc", {
+    cle: CLE, versionTrace: Synoptique.VERSION_TRACE,
+    reseau: () => reseau, resultat: () => resultat,
+    installer: (r, disposer) => { reseau = r; const k = disposer ? syn.disposer() : 0; remplacer(r); return k; },
+    pret: () => !!(resultat && reseau.troncons.length),
+    affaire: affaireIA,
+    note: () => noteCVC()
+  });
 })();
