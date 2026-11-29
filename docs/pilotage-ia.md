@@ -9,7 +9,7 @@ Convention `b27-outil 1`, prototypée sur les Calculettes Eau froide le 2026-11-
 - WebMCP reste un brouillon de groupe communautaire du W3C, pas une norme : on déclare les outils quand `document.modelContext` existe, sans jamais en dépendre.
 - Le serveur MCP sert aux agents locaux (Claude Code) : calcul et conformité sans navigateur. La note, elle, se produit dans la page, qui seule sait dessiner le synoptique.
 - Le calcul ne change pas : la convention ajoute une couche de description et de résumé au moteur existant, qui reste la seule source des résultats.
-- Quand une deuxième calculette adopte la convention, sortir la partie générique (branchement de la page, boucle du serveur MCP, actions lire, charger, restaurer et note) dans les fichiers communs des outils B27, ce qui touche la charte commune et demande l'accord de Marius.
+- Partie générique mise en commun le 2026-11-29 avec l'accord de Marius (branchement de la page, déclaration WebMCP, actions lire, charger, restaurer et note, boucle du serveur MCP, client MCP des tests) : copie maîtresse `_modele/_outils/pilotage-ia/pilotage_ia.js` et son `LISEZMOI.md`, copie identique `src/pilotage_ia.js` dans chaque calculette, recopiée par `copier.py` et comparée par les tests.
 
 ## État des techniques au 2026-11-29
 
@@ -19,7 +19,7 @@ Convention `b27-outil 1`, prototypée sur les Calculettes Eau froide le 2026-11-
 
 ## La convention
 
-1. Un module `src/api_ia.js`, sans dépendance ni accès au DOM, chargé par la page (script classique) et par Node (`require`). Il décrit les outils, complète un réseau saisi par un agent, lance le moteur et rend le résumé.
+1. Un module `src/api_ia.js`, sans dépendance ni accès au DOM, chargé par la page (script classique) et par Node (`require`). Il décrit les outils, complète un réseau saisi par un agent, lance le moteur et rend le résumé. Ce qui ne dépend pas du calcul est dans la partie commune `src/pilotage_ia.js`, chargée avant lui.
 2. Des noms d'outils préfixés par la calculette, puis un verbe : `catalogue`, `exemple`, `calculer`, `lire`, `charger`, `restaurer`, `note` (ici `eau_froide_cvc_calculer`, `eau_froide_vrd_note`...). Le préfixe évite les collisions quand un agent a plusieurs calculettes sous la main.
 3. Une entrée décrite par un schéma JSON, avec les unités et le paragraphe du texte dans chaque description de champ. Les valeurs absentes prennent leur valeur par défaut et sont listées dans `completions`. Une valeur inconnue (appareil, matériau) est refusée avec la liste des valeurs admises.
 4. Un résumé fait pour un agent : `conforme`, `verdict` en une phrase, valeurs en unités explicites dans le nom du champ (`q_ls`, `di_mm`, `v_ms`, `p_pointe_bar`), contrôles par point, point le plus défavorisé, `alertes` qui citent le paragraphe, `hypotheses`, `erreurs`, `completions`.

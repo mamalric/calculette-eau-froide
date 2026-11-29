@@ -2,6 +2,10 @@
 
 <!-- Dernière entrée en haut. Une entrée par session de travail ou par décision. Date au format AAAA-MM-JJ. -->
 
+## 2026-11-29 (pilotage par une IA mis en commun)
+- À la demande de Marius, la partie générique du pilotage par une IA sort des calculettes, comme le prévoyait `docs/pilotage-ia.md` : copie maîtresse `_modele/_outils/pilotage-ia/pilotage_ia.js` (avec son `LISEZMOI.md` et `copier.py`), copie identique `src/pilotage_ia.js` chargée par la page avant `src/api_ia.js` et par Node.
+- Ici : `src/api_ia.js` garde schémas, completer, résumés, exemples, catalogue, outils et description, et confie lire, charger, restaurer, note, `window.B27` et WebMCP à la partie commune ; `src/mcp_serveur.js` ne garde que ses instructions ; `cvc.html` et `vrd.html` chargent `src/pilotage_ia.js` ; `b27-outil.json`, `llms.txt` et `docs/pilotage-ia.md` mis à jour. Un test compare la copie à la copie maîtresse : 12 tests du pilotage, 13 CVC et 9 VRD passés. Vérifié dans le navigateur, pages CVC et VRD : chargement, restauration, note, sans erreur dans la console. Travail fait depuis la session de la Calculette Eaux pluviales.
+
 ## 2026-11-29 (synoptique : chevauchement d'une boîte refusé)
 - Défaut trouvé en reprenant le synoptique pour la Calculette Gaz : la transformation d'un nœud en logement, en appareil seul ou en bâtiment ne refusait jamais un chevauchement. `transformer()` passait le type à "groupe" puis appelait `conflit()`, qui relève les chevauchements "avant" au moment de l'appel, donc déjà avec la boîte : avant et après étaient identiques et la boîte pouvait recouvrir un voisin.
 - Corrigé dans `src/synoptique.js`, méthode `transformer` : les chevauchements du nœud sont relevés avant le changement de type, puis comparés après ; un chevauchement nouveau remet l'ancien type et affiche "Pas la place pour la boîte ici. ...", comme avant. Un chevauchement déjà présent (ancien fichier) ne bloque toujours pas.
