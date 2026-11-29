@@ -370,10 +370,13 @@
       if (!n || n.type === type) return true;
       if (type === "groupe") {
         if (this.aval(id).length) { if (this.o.message) this.o.message(`Ce nœud alimente d'autres éléments : il ne peut pas devenir un ${this.o.nomGroupe || "logement"}.`); return false; }
-        const avant = n.type;
+        // Les chevauchements se relèvent avant le changement de forme, puis se comparent après :
+        // conflit() les relevait déjà avec la boîte des deux côtés et ne refusait donc jamais rien.
+        const avant = n.type, touche = new Set(["N:" + id]);
+        const deja = new Set(this.conflits(null, touche).map(c => c.cle));
         n.type = "groupe";
-        const r = this.conflit(null, new Set(["N:" + id]));
-        if (r) { n.type = avant; if (this.o.message) this.o.message(`Pas la place pour la boîte ici. ${r}`); return false; }
+        const r = this.conflits(null, touche).find(c => !deja.has(c.cle));
+        if (r) { n.type = avant; if (this.o.message) this.o.message(`Pas la place pour la boîte ici. ${r.texte}`); return false; }
         if (this.o.nouveauGroupe) this.o.nouveauGroupe(n, true);
       } else n.type = type;
       this.dessiner(); this.o.modifie(); if (this.o.selection) this.o.selection(this.sel);

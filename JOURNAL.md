@@ -2,6 +2,12 @@
 
 <!-- Dernière entrée en haut. Une entrée par session de travail ou par décision. Date au format AAAA-MM-JJ. -->
 
+## 2026-11-29 (synoptique : chevauchement d'une boîte refusé)
+- Défaut trouvé en reprenant le synoptique pour la Calculette Gaz : la transformation d'un nœud en logement, en appareil seul ou en bâtiment ne refusait jamais un chevauchement. `transformer()` passait le type à "groupe" puis appelait `conflit()`, qui relève les chevauchements "avant" au moment de l'appel, donc déjà avec la boîte : avant et après étaient identiques et la boîte pouvait recouvrir un voisin.
+- Corrigé dans `src/synoptique.js`, méthode `transformer` : les chevauchements du nœud sont relevés avant le changement de type, puis comparés après ; un chevauchement nouveau remet l'ancien type et affiche "Pas la place pour la boîte ici. ...", comme avant. Un chevauchement déjà présent (ancien fichier) ne bloque toujours pas.
+- Vérifié dans le navigateur sur un réseau d'essai, servi par le port 8765. Page CVC : un nœud en bout de ligne collé à un logement voisin reste un nœud, avec le message, par le bouton "En logement", par "Appareil seul" (la marque d'appareil seul est retirée) et par la liste Type du panneau ; un nœud qui a la place devient bien un logement. Page VRD : même refus par "En bâtiment" près d'un bâtiment voisin, transformation ailleurs. Les 33 tests (`test_dtu6011.js`, `test_en805.js`, `test_ia.js`) passent. Les réseaux et le stockage du navigateur ont été remis comme avant l'essai.
+- Carte inchangée : aucune étape ne change d'état. Commité et poussé sur dev à la demande de Marius.
+
 ## 2026-11-29 (pilotage par une IA)
 - Demande de Marius : rendre les calculettes B27 pilotables par une IA. Un agent qui reçoit le lien doit pouvoir calculer, contrôler la conformité et produire la note. Convention commune proposée (`docs/pilotage-ia.md`), prototypée sur les deux calculettes Eau froide.
 - État des techniques lu en ligne le 2026-11-29 : MCP 2026-07-28 (sans état, `server/discover`, version du protocole dans `params._meta`), WebMCP (brouillon du groupe communautaire Web Machine Learning du W3C, `document.modelContext.registerTool`, pas une norme), llms.txt (llmstxt.org).
