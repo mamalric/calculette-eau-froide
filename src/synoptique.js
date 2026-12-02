@@ -15,7 +15,10 @@
    pour zoomer, Suppr pour supprimer, Échap pour arrêter un tracé.
    Les bandes horizontales sont les niveaux : un nœud prend le niveau de la bande où il est. Une
    bande s'agrandit en glissant son bord haut (demande du 2026-11-29 : autant de piquages qu'on
-   veut sur un niveau) ; sa hauteur dessinée (etages[i].hs) n'a rien à voir avec l'altitude. */
+   veut sur un niveau) ; sa hauteur dessinée (etages[i].hs) n'a rien à voir avec l'altitude.
+   Vue du dessus (option plan, demande du 2026-12-02 pour le VRD) : pas de niveaux, un plan libre
+   dans les deux directions, quadrillé, sans échelle ; un bâtiment est son emprise vue du dessus,
+   le point de livraison sur sa façade, et les cotes se lisent à côté des points. */
 (function (racine) {
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
@@ -24,6 +27,8 @@
   const GRILLE = 10;
   const GROUPE = { l: 132, h: 44 };
   const SEUL = { l: 112, h: 32 };   // un appareil seul (un WC, un lavabo...)
+  const BATIMENT = { l: 150, h: 92 };   // emprise d'un bâtiment vu du dessus
+  const CARREAU = 100;            // quadrillage de la vue du dessus
   const L_MIN = 20;               // longueur minimale d'un trait
   const M = { trait: 10, boite: 8, point: 8, boites: 10, points: 12 };     // distances minimales
   const VERSION = 3;              // version du tracé (positions des nœuds)
@@ -55,7 +60,8 @@
        complètent un élément neuf ; critique() rend { troncons: Set, noeud } ou null ;
        coloration() rend { troncons: {id: couleur}, noeuds: {id: couleur} } ou null ;
        barre : élément des boutons [data-outil] et [data-action] ; aide : élément du texte d'aide ;
-       nomGroupe : "logement" ou "bâtiment". */
+       nomGroupe : "logement" ou "bâtiment" ; plan : true pour une vue du dessus, sans niveaux ;
+       cote(noeud) rend alors le texte de sa cote. */
     constructor(svg, options) {
       this.svg = svg; this.o = options;
       this.mode = "selection";
@@ -85,12 +91,14 @@
     }
 
     get reseau() { return this.o.reseau(); }
+    get plan() { return !!this.o.plan; }
     nbNiveaux() { return Math.max(1, (this.reseau.parametres.etages || []).length); }
     hNiv(i) { const e = (this.reseau.parametres.etages || [])[i]; return e && e.hs >= H_MIN ? e.hs : H; }
     basNiv(i) { let s = 0; for (let k = 0; k < i; k++) s += this.hNiv(k); return -s; }
     hautTotal() { return -this.basNiv(this.nbNiveaux()); }
     yNiveau(i) { return this.basNiv(i) - this.hNiv(i) / 2; }
     niveauDe(y) {
+      if (this.plan) return 0;
       const n = this.nbNiveaux();
       for (let i = 0; i < n; i++) if (y >= this.basNiv(i + 1)) return i;
       return n - 1;
@@ -122,7 +130,7 @@
     }
     /* Boîte d'un groupe : au-delà du point d'arrivée, dans le sens du trait. */
     boite(n, pos) {
-      const p = this.pos(pos, n.id), s = this.sens(n.id, pos), d = n.seul ? SEUL : GROUPE, L = d.l, h = d.h;
+      const p = this.pos(pos, n.id), s = this.sens(n.id, pos), d = n.seul ? SEUL : this.plan ? BATIMENT : GROUPE, L = d.l, h = d.h;
       if (s.x > 0) return rect(p.x, p.y - h / 2, p.x + L, p.y + h / 2);
       if (s.x < 0) return rect(p.x - L, p.y - h / 2, p.x, p.y + h / 2);
       if (s.y < 0) return rect(p.x - L / 2, p.y - h, p.x + L / 2, p.y);
@@ -229,6 +237,7 @@
        voies. Un tronçon en L reçoit un coude : il garde son id et sa longueur jusqu'au nœud qu'il
        dessert, un tronçon de longueur nulle fait le retour. Rend le nombre de coudes ajoutés. */
     disposer() {
+      if (this.plan) return this.disposerPlan();
       const res = this.reseau, PAS = 180, VOIE = 40, GAUCHE = 40;
       const parId = Object.fromEntries(res.noeuds.map(n => [n.id, n]));
       const fils = {}; for (const n of res.noeuds) fils[n.id] = [];
@@ -289,8 +298,105 @@
       return coudes;
     }
 
-    /* ---------------- reprise des anciens fichiers : traits droits, boîtes au bout du trait */
+    /* Disposition en vue du dessus. De chaque nœud, la branche la plus fournie (à égalité,
+       la plus longue) continue tout droit,
+       les autres partent à angle droit, d'un côté puis de l'autre de la conduite. Chaque branche
+       tient dans un rectangle et les traits s'allongent pour que deux rectangles ne se touchent
+       jamais : rien ne peut se chevaucher. Au-delà de trois départs (quatre au branchement), un
+       tronçon de longueur nulle reporte les suivants sur un nœud voisin. Rend le nombre de ces
+       tronçons ajoutés. */
+    disposerPlan() {
+      const res = this.reseau, H_MIN_TRAIT = 170, V_MIN_TRAIT = 90, COULOIR = 40, MARGE = 30;
+      const parId = Object.fromEntries(res.noeuds.map(n => [n.id, n]));
+      const departs = id => res.troncons.filter(t => t.de === id && parId[t.vers] && t.vers !== id);
+      const tailles = {};
+      const taille = (id, vus = new Set()) => {
+        if (tailles[id] != null) return tailles[id];
+        if (vus.has(id)) return 0;
+        vus.add(id);
+        return (tailles[id] = 1 + departs(id).reduce((s, t) => s + taille(t.vers, vus), 0));
+      };
+      for (const n of res.noeuds) taille(n.id);
+      let reports = 0;
+      for (const n of res.noeuds.slice()) {
+        let c = n, max = n.type === "source" ? 4 : 3;
+        for (let d = departs(c.id); d.length > max; d = departs(c.id)) {
+          if (max === 4) max = 3;
+          d.sort((a, b) => tailles[a.vers] - tailles[b.vers]);
+          const m = { id: this.nouvelId("N", res.noeuds), type: "noeud", nom: "", x: 0, y: 0, etage: 0, hauteur: Number(c.hauteur) || 0 };
+          const suite = d.slice(max - 1);
+          tailles[m.id] = 1 + suite.reduce((s, t) => s + tailles[t.vers], 0);
+          res.noeuds.push(m); parId[m.id] = m;
+          res.troncons.push({ id: this.nouvelId("T", res.troncons), de: c.id, vers: m.id, longueur: 0, ...(suite[0].materiau ? { materiau: suite[0].materiau } : {}), coude: true });
+          for (const t of suite) t.de = m.id;
+          c = m; reports++;
+        }
+      }
+      const haut = v => Math.ceil(v / GRILLE) * GRILLE;
+      const union = (a, b) => rect(Math.min(a.x0, b.x0), Math.min(a.y0, b.y0), Math.max(a.x1, b.x1), Math.max(a.y1, b.y1));
+      // avancée d'un rectangle (relatif à un point) dans la direction d
+      const portee = (b, d) => d.x > 0 ? b.x1 : d.x < 0 ? -b.x0 : d.y > 0 ? b.y1 : -b.y0;
+      const oppose = d => ({ x: -d.x || 0, y: -d.y || 0 });
+      const vus = new Set();
+      /* Place l'arbre partant de id, atteint dans la direction d : positions et emprise relatives à
+         son point. cote : le côté (1 ou -1) du premier départ latéral, qui alterne le long d'une ligne. */
+      const placer = (id, d, cote) => {
+        vus.add(id);
+        const n = parId[id], pos = { [id]: { x: 0, y: 0 } };
+        const lib = Math.max(String(n.nom || "").length, 9) * 6 + 12;
+        let b = n.type === "groupe"
+          ? (d.x ? rect(0, -BATIMENT.h / 2, d.x * BATIMENT.l, BATIMENT.h / 2) : rect(-BATIMENT.l / 2, 0, BATIMENT.l / 2, d.y * BATIMENT.h))
+          : n.type === "source" ? rect(-Math.max(24, lib / 2), -16, Math.max(24, lib / 2), 48) : rect(-10, -22, lib, 22);
+        const fils = departs(id).filter(t => !vus.has(t.vers)).sort((u, v) => tailles[v.vers] - tailles[u.vers] || (Number(v.longueur) || 0) - (Number(u.longueur) || 0));
+        if (!fils.length) return { pos, b };
+        const min = v => v.x ? H_MIN_TRAIT : V_MIN_TRAIT;
+        const ajouter = (r, v, l) => {
+          for (const [k, p] of Object.entries(r.pos)) pos[k] = { x: p.x + v.x * l, y: p.y + v.y * l };
+          const x = v.x * l, y = v.y * l;
+          return rect(r.b.x0 + x, r.b.y0 + y, r.b.x1 + x, r.b.y1 + y);
+        };
+        const [droit, ...autres] = fils, g = { x: -d.y || 0, y: d.x || 0 }, lateraux = [];
+        autres.slice(0, 2).forEach((t, i) => {
+          const c = i ? -cote : cote, v = { x: g.x * c || 0, y: g.y * c || 0 }, r = placer(t.vers, v, 1);
+          lateraux.push(ajouter(r, v, haut(Math.max(min(v), portee(r.b, oppose(v)) + COULOIR))));
+        });
+        const large = lateraux.reduce((u, r) => union(u, r), b);
+        const suite = placer(droit.vers, d, autres.length % 2 ? -cote : cote);
+        let e = union(large, ajouter(suite, d, haut(Math.max(min(d), portee(large, d) + portee(suite.b, oppose(d)) + MARGE))));
+        if (autres[2]) {   // branchement à quatre départs : le dernier part à l'opposé
+          const v = oppose(d), r = placer(autres[2].vers, v, 1);
+          e = union(e, ajouter(r, v, haut(Math.max(min(v), portee(large, v) + portee(r.b, oppose(v)) + MARGE))));
+        }
+        return { pos, b: e };
+      };
+      let bas = null;
+      const poser = n => {
+        const r = placer(n.id, { x: 1, y: 0 }, 1), dy = bas == null ? 0 : haut(bas + 80 - r.b.y0);
+        for (const [k, p] of Object.entries(r.pos)) { parId[k].x = p.x; parId[k].y = p.y + dy; parId[k].etage = 0; }
+        bas = r.b.y1 + dy;
+      };
+      for (const n of res.noeuds) if (n.type === "source" && !vus.has(n.id)) poser(n);
+      for (const n of res.noeuds) if (!vus.has(n.id) && !this.amont(n.id)) poser(n);   // arbres non reliés
+      for (const n of res.noeuds) if (!vus.has(n.id)) poser(n);
+      res.trace = VERSION; res.vue = "plan";
+      return reports;
+    }
+
+    /* Reprise d'un réseau à l'ouverture. En vue du dessus, un réseau tracé sur l'ancienne bande de
+       terrain garde ses positions si ses bâtiments ont la place d'être dessinés en plan ; sinon il
+       est redisposé. Rend true s'il l'a été. */
     normaliser() {
+      this.reprendreTrace();
+      const res = this.reseau;
+      if (!this.plan || res.vue === "plan") return false;
+      for (const n of res.noeuds) n.etage = 0;
+      res.vue = "plan";
+      if (!this.anomalies().size) return false;
+      this.disposerPlan();
+      return true;
+    }
+    /* ---------------- reprise des anciens fichiers : traits droits, boîtes au bout du trait */
+    reprendreTrace() {
       const res = this.reseau;
       if ((res.trace || 0) >= VERSION) return;
       // Groupes : la position était le centre de la boîte ; elle devient le point d'arrivée.
@@ -404,12 +510,21 @@
       const r = this.svg.getBoundingClientRect();
       const ratio = r.width > 0 && r.height > 0 ? r.height / r.width : 0.55;
       let x0 = ids ? Infinity : 0, x1 = ids ? -Infinity : 600, y0 = -this.hautTotal(), y1 = 0;
-      for (const n of ns) { const e = this.emprise(n); x0 = Math.min(x0, e.x0); x1 = Math.max(x1, e.x1); }
-      if (!isFinite(x0)) { x0 = 0; x1 = 600; }
-      x0 -= 120; x1 += 60; y0 -= 20; y1 += 30;
+      if (this.plan) {
+        x0 = y0 = Infinity; x1 = y1 = -Infinity;
+        for (const n of ns) { const e = this.emprise(n); x0 = Math.min(x0, e.x0); x1 = Math.max(x1, e.x1); y0 = Math.min(y0, e.y0); y1 = Math.max(y1, e.y1); }
+        if (!isFinite(x0)) x0 = y0 = x1 = y1 = 0;
+        // au moins six carreaux de large, le dessin au milieu
+        const ml = Math.max(0, 600 - (x1 - x0)) / 2, mh = Math.max(0, 300 - (y1 - y0)) / 2;
+        x0 -= 60 + ml; x1 += 60 + ml; y0 -= 50 + mh; y1 += 60 + mh;
+      } else {
+        for (const n of ns) { const e = this.emprise(n); x0 = Math.min(x0, e.x0); x1 = Math.max(x1, e.x1); }
+        if (!isFinite(x0)) { x0 = 0; x1 = 600; }
+        x0 -= 120; x1 += 60; y0 -= 20; y1 += 30;
+      }
       let l = x1 - x0, h = y1 - y0;
       if (h / l > ratio) l = h / ratio; else h = l * ratio;
-      this.vue = { x: x0, y: y0 - (h - (y1 - y0)) / 2, l, h };
+      this.vue = { x: this.plan ? x0 - (l - (x1 - x0)) / 2 : x0, y: y0 - (h - (y1 - y0)) / 2, l, h };
       this.dessiner();
     }
 
@@ -425,8 +540,9 @@
       const P = id => this.pos(pos, id);
 
       // Bandes de niveau et grille
-      const gN = el("g", { class: "niveaux" }, svg);
-      const etages = res.parametres.etages || [];
+      const gN = el("g", { class: this.plan ? "fond-plan" : "niveaux" }, svg);
+      const etages = this.plan ? [] : res.parametres.etages || [];
+      if (this.plan) this.quadriller(gN);
       etages.forEach((et, i) => {
         const hb = this.hNiv(i), y = this.basNiv(i) - hb;
         el("rect", { x: v.x, y, width: v.l, height: hb, class: i % 2 ? "bande b2" : "bande" }, gN);
@@ -513,6 +629,7 @@
           obstacles.push(rect(p.x - 13, p.y - 13, p.x + 13, p.y + 13), rect(p.x - lt / 2, p.y + 18, p.x + lt / 2, p.y + (etat && etat.texte ? 46 : 33)));
         } else if (n.type === "groupe") {
           const b = this.boite(n, pos);
+          if (this.plan && !n.seul) { this.batiment(n, p, b, etat, g, c, sty); obstacles.push(b); continue; }
           el("rect", { x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, rx: 7, class: "forme", style: sty }, g);
           const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
           if (n.seul) {
@@ -556,6 +673,31 @@
         el("path", { d: `M${a.x} ${a.y} L${q.x} ${q.y}`, class: `apercu ${ko ? "ko" : ""}` }, svg);
         el("circle", { cx: q.x, cy: q.y, r: 5, class: `apercu-point ${ko ? "ko" : ""}` }, svg);
       }
+    }
+
+    /* Fond de la vue du dessus : un sol uni et son quadrillage (repère visuel, sans échelle). */
+    quadriller(g) {
+      const v = this.vue, d = [];
+      el("rect", { x: v.x, y: v.y, width: v.l, height: v.h, class: "sol" }, g);
+      if (v.l > 4000) return;
+      for (let x = Math.ceil(v.x / CARREAU) * CARREAU; x < v.x + v.l; x += CARREAU) d.push(`M${x} ${v.y}v${v.h}`);
+      for (let y = Math.ceil(v.y / CARREAU) * CARREAU; y < v.y + v.h; y += CARREAU) d.push(`M${v.x} ${y}h${v.l}`);
+      el("path", { d: d.join(""), class: "quadrillage" }, g);
+    }
+    /* Bâtiment vu du dessus : ombre portée, toiture et son acrotère, point de livraison en façade. */
+    batiment(n, p, b, etat, g, c, sty) {
+      const l = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      el("rect", { x: b.x0 + 5, y: b.y0 + 5, width: l, height: h, class: "ombre" }, g);
+      el("rect", { x: b.x0, y: b.y0, width: l, height: h, class: "forme", style: sty }, g);
+      el("rect", { x: b.x0 + 5, y: b.y0 + 5, width: l - 10, height: h - 10, class: "acrotere", style: sty }, g);
+      el("circle", { cx: p.x, cy: p.y, r: 5, class: "livraison", style: c ? `fill:${c}` : null }, g);
+      const nom = String(n.nom || ""), court = nom.length > 20 ? nom.slice(0, 19) + "…" : nom;
+      if (nom !== court) el("title", {}, g).textContent = nom;
+      const lignes = [[court, "nom"], [this.o.resume ? this.o.resume(n) : "", "resume"], [this.o.cote ? this.o.cote(n) : "", "resume"], [etat && etat.texte || "", "info"]].filter(x => x[0]);
+      lignes.forEach(([txt, cls], i) => {
+        const t = el("text", { x: cx, y: cy + 4 + (i - (lignes.length - 1) / 2) * 16, "text-anchor": "middle", class: cls, style: cls === "info" && c ? `fill:${c}` : null }, g);
+        t.textContent = txt;
+      });
     }
 
     etiqueter(x, obstacles) {
@@ -650,7 +792,7 @@
         const a = this.noeud(this.depart), p = this.point(e);
         const dx = p.x - a.x, dy = p.y - a.y;
         let q = Math.abs(dx) >= Math.abs(dy) ? { x: arrondi(p.x), y: a.y } : { x: a.x, y: arrondi(p.y) };
-        q.y = Math.max(-this.hautTotal() + 10, Math.min(-10, q.y));
+        if (!this.plan) q.y = Math.max(-this.hautTotal() + 10, Math.min(-10, q.y));
         if (q.x !== a.x && q.y !== a.y) q = { x: q.x, y: a.y };
         this.apercu = { q, raison: this.verifierTrace(a, q) };
         if (!g) { this.dessiner(); return; }
@@ -673,7 +815,7 @@
         let delta = arrondi(p[k] - g.p0[k]);
         // le nœud reste entre son amont et la suite de sa ligne
         delta = Math.max(D.lim[0] - b0, Math.min(D.lim[1] - b0, delta));
-        if (k === "y") {
+        if (k === "y" && !this.plan) {
           const ys = [...D.ids].map(id => D.base[id].y), lo = -this.hautTotal() + 10;
           delta = Math.max(lo - Math.min(...ys), Math.min(-10 - Math.max(...ys), delta));
         }

@@ -1,5 +1,5 @@
-/* Calculette Eau froide, volet VRD : la page. Même synoptique que la calculette CVC ; ici un
-   seul niveau (le terrain) et la cote de chaque élément se saisit dans son panneau. */
+/* Calculette Eau froide, volet VRD : la page. Même synoptique que la calculette CVC, mais vu du
+   dessus (option plan) : pas de niveaux, la cote de chaque élément se saisit dans son panneau. */
 (function () {
   "use strict";
   const E = window.EN805, fmt = E.fmt;
@@ -11,10 +11,9 @@
   function vierge() {
     return {
       projet: "",
-      parametres: { materiau: "pe11", k: 0.4, singulieres: 0, vMax: 1.5, pMin: 2.5, pStat: 4, pCompteur: 0.3, pAppareils: 0.2, diBranchement: 0,
-        etages: [{ nom: "Terrain", altitude: 0 }] },
-      noeuds: [{ id: "B", nom: "Branchement", type: "source", etage: 0, hauteur: 100, x: 0, y: -110 }],
-      troncons: [], trace: Synoptique.VERSION_TRACE
+      parametres: { materiau: "pe11", k: 0.4, singulieres: 0, vMax: 1.5, pMin: 2.5, pStat: 4, pCompteur: 0.3, pAppareils: 0.2, diBranchement: 0 },
+      noeuds: [{ id: "B", nom: "Branchement", type: "source", etage: 0, hauteur: 100, x: 0, y: 0 }],
+      troncons: [], trace: Synoptique.VERSION_TRACE, vue: "plan"
     };
   }
   function exemple() {
@@ -22,11 +21,11 @@
     r.projet = "Exemple, trois bâtiments";
     r.noeuds[0].surpresseur = true;
     r.noeuds.push(
-      { id: "N1", nom: "Té 1", type: "noeud", etage: 0, hauteur: 101, x: 240, y: -110 },
-      { id: "N2", nom: "Bât A", type: "groupe", etage: 0, hauteur: 102.5, debit: 1.2, pRequise: 3.0, x: 240, y: -70 },
-      { id: "N3", nom: "Té 2", type: "noeud", etage: 0, hauteur: 101.5, x: 520, y: -110 },
-      { id: "N4", nom: "Bât B", type: "groupe", etage: 0, hauteur: 102, debit: 0.9, pRequise: 2.5, x: 520, y: -70 },
-      { id: "N5", nom: "Bât C", type: "groupe", etage: 0, hauteur: 103, debit: 1.5, pRequise: 3.5, x: 680, y: -110 });
+      { id: "N1", nom: "Té 1", type: "noeud", etage: 0, hauteur: 101, x: 240, y: 0 },
+      { id: "N2", nom: "Bât A", type: "groupe", etage: 0, hauteur: 102.5, debit: 1.2, pRequise: 3.0, x: 240, y: 90 },
+      { id: "N3", nom: "Té 2", type: "noeud", etage: 0, hauteur: 101.5, x: 460, y: 0 },
+      { id: "N4", nom: "Bât B", type: "groupe", etage: 0, hauteur: 102, debit: 0.9, pRequise: 2.5, x: 460, y: -90 },
+      { id: "N5", nom: "Bât C", type: "groupe", etage: 0, hauteur: 103, debit: 1.5, pRequise: 3.5, x: 660, y: 0 });
     r.troncons.push(
       { id: "T1", de: "B", vers: "N1", longueur: 45 },
       { id: "T2", de: "N1", vers: "N2", longueur: 12 },
@@ -44,6 +43,8 @@
 
   const syn = new Synoptique($("synoptique"), {
     reseau: () => reseau,
+    plan: true,
+    cote: n => `cote ${fmt(Number(n.hauteur) || 0, 2)} m`,
     lettreSource: "B",
     modifie: () => recalculer(),
     selection: () => { panneau(); recalculer(false); },
@@ -55,7 +56,7 @@
     message,
     resume: n => `${fmt(Number(n.debit) || 0, 2)} l/s, ${fmt(Number(n.pRequise) || 0, 1)} bar requis`,
     nouveauGroupe: n => {
-      const nb = reseau.noeuds.filter(x => x.type === "groupe").length;
+      const nb = reseau.noeuds.filter(x => x.type === "groupe" && x !== n).length;
       Object.assign(n, { nom: "Bât " + String.fromCharCode(65 + nb), nombre: 1, debit: 1, pRequise: 3 });
     },
     nouveauTroncon: (t, a, b) => { t.longueur = 20; if (a && b && !Number(b.hauteur)) b.hauteur = Number(a.hauteur) || 0; },
@@ -70,7 +71,7 @@
       const r = resultat && resultat.noeuds[n.id];
       if (!r) return null;
       const s = resultat.surpresseur;
-      if (n.type === "noeud") return n.surpresseur ? { niveau: null, texte: s && s.necessaire ? `surpresseur ${fmt(s.hmt, 1)} mCE` : "surpresseur" } : null;
+      if (n.type === "noeud") return { niveau: null, texte: `${fmt(Number(n.hauteur) || 0, 2)} m` + (n.surpresseur ? s && s.necessaire ? `, surpresseur ${fmt(s.hmt, 1)} mCE` : ", surpresseur" : "") };
       if (n.type === "source") return { niveau: null, texte: `${fmt(n.hauteur, 2)} m` + (n.surpresseur && s && s.necessaire ? `, surpresseur ${fmt(s.hmt, 1)} mCE` : "") };
       const pf = r.pAvecSurp != null ? r.pAvecSurp : r.p;
       return { niveau: alerteDe(n.id), texte: `${fmt(pf, 2)} bar livrés` };
@@ -228,7 +229,7 @@
     const el = $("panneau"), sel = syn.sel;
     if (!sel) {
       el.innerHTML = `<p class="vide" style="margin-top:0">Cliquez un élément du synoptique pour le modifier.</p>
-        <p class="vide">Pour saisir : cliquez le branchement ou un té, puis les boutons au-dessus du synoptique. "Bâtiment" ajoute un bâtiment alimenté par ce point ; saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. "Té ou regard" ajoute une dérivation. Le dessin se range tout seul. Le surpresseur se place sur le branchement ou sur un té.</p>`;
+        <p class="vide">Le réseau est vu du dessus, sans échelle : les longueurs se saisissent dans le panneau. Pour saisir : outil Tracer, cliquez le branchement ou un nœud, puis l'arrivée de chaque tronçon. Un nœud en bout de ligne devient un bâtiment par "En bâtiment" ; saisissez son débit de pointe, transmis par le chargé d'affaires CVC, et la pression qu'il demande. Les dénivelés viennent des cotes, saisies point par point. Le surpresseur se place sur le branchement ou sur un nœud.</p>`;
       return;
     }
     if (sel.type === "troncon") {
@@ -310,7 +311,8 @@
   });
 
   $("bCadrer").addEventListener("click", () => syn.cadrer());
-  function remplacer(r) { reseau = r; syn.normaliser(); syn.sel = null; { const s = reseau.noeuds.find(n => n.type === "source"); if (s) syn.sel = { type: "noeud", id: s.id }; } initAffaire(); parametres(); recalculer(); panneau(); if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false; }
+  const REDISPOSE = "Synoptique redessiné vu du dessus : la place des bâtiments a changé, le calcul reste le même.";
+  function remplacer(r) { reseau = r; if (syn.normaliser()) message(REDISPOSE); syn.sel = null; { const s = reseau.noeuds.find(n => n.type === "source"); if (s) syn.sel = { type: "noeud", id: s.id }; } initAffaire(); parametres(); recalculer(); panneau(); if (!$("onglet-reseau").hidden) syn.cadrer(); else cadre = false; }
   $("bNouveau").addEventListener("click", () => { if (confirm("Effacer le réseau en cours ?")) remplacer(vierge()); });
   $("bExemple").addEventListener("click", () => { if (!reseau.troncons.length || confirm("Remplacer le réseau en cours par l'exemple ?")) remplacer(exemple()); });
   $("bEnregistrer").addEventListener("click", () => {
@@ -387,7 +389,7 @@
 
     n.titre1("Synoptique", true);
     syn.cadrer();
-    n.figureSvg(NB.copieSynoptique($("synoptique")), "Synoptique du réseau enterré : tronçon, tube, débit et vitesse ; pression livrée à chaque bâtiment.");
+    n.figureSvg(NB.copieSynoptique($("synoptique")), "Synoptique du réseau enterré, vu du dessus, sans échelle : tronçon, tube, débit et vitesse ; cote de chaque point ; pression livrée à chaque bâtiment.");
 
     n.titre1("Résultats", true);
     n.titre2("Tronçons");
@@ -465,6 +467,8 @@
 
   const APROPOS = {
     versions: [
+      { v: "v1.1", date: "2026-12-02", titre: "Synoptique vu du dessus",
+        texte: "Le réseau enterré se trace sur un plan vu du dessus et non plus sur une bande de niveau : tracé libre dans les deux directions, bâtiments dessinés en plan avec leur point de livraison, cotes affichées à chaque point. Les réseaux enregistrés se reprennent. Le calcul ne change pas." },
       { v: "v1", date: "2026-11-28", titre: "Première version",
         texte: "Réseau enterré d'eau potable saisi sur le même synoptique que le volet CVC : branchement, nœuds, bâtiments livrés avec leur débit de pointe et la pression qu'ils demandent. Pertes de charge par Darcy-Weisbach et Colebrook, choix des diamètres par matériau, pressions livrées, surpression et point de fonctionnement du surpresseur, choix du raccordement direct ou avec réservoir, note de calcul à la charte B27, synthèse à copier et enregistrement du réseau." }
     ],
@@ -501,7 +505,7 @@
   CHARTE.initAide(AIDES_PAGE);
   CHARTE.initModales({ apropos: APROPOS, synthese });
   initAffaire();
-  syn.normaliser();
+  if (syn.normaliser()) message(REDISPOSE);
   if (!syn.sel) { const s = reseau.noeuds.find(n => n.type === "source"); if (s) syn.sel = { type: "noeud", id: s.id }; }
   parametres(); recalculer(false); panneau();
   let cadre = false;
@@ -518,7 +522,7 @@
   if (window.B27_IA) window.B27_IA.brancherPage("vrd", {
     cle: CLE, versionTrace: Synoptique.VERSION_TRACE,
     reseau: () => reseau, resultat: () => resultat,
-    installer: (r, disposer) => { reseau = r; const k = disposer ? syn.disposer() : 0; remplacer(r); return k; },
+    installer: (r, disposer) => { reseau = r; const k = disposer ? syn.disposer() : 0; r.vue = "plan"; remplacer(r); return k; },
     pret: () => !!(resultat && reseau.troncons.length),
     affaire: affaireIA,
     note: () => noteVRD()

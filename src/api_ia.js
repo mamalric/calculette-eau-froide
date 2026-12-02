@@ -236,13 +236,13 @@
   }
 
   /* ------------------------------------------------------------------ volet VRD */
-  const DEF_VRD = { materiau: "pe11", k: 0.4, singulieres: 0, vMax: 1.5, pMin: 2.5, pStat: 4, pCompteur: 0.3, pAppareils: 0.2, diBranchement: 0, etages: [{ nom: "Terrain", altitude: 0 }] };
+  const DEF_VRD = { materiau: "pe11", k: 0.4, singulieres: 0, vMax: 1.5, pMin: 2.5, pStat: 4, pCompteur: 0.3, pAppareils: 0.2, diBranchement: 0 };
 
   function schemaVRD() {
     const mats = E ? Object.keys(E.MATERIAUX) : [];
     return {
       type: "object",
-      description: "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Les coordonnées x et y sont facultatives.",
+      description: "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Le synoptique est vu du dessus, sans niveaux ni échelle ; les coordonnées x et y sont facultatives.",
       required: ["noeuds", "troncons"],
       properties: {
         projet: { type: "string" },
@@ -271,7 +271,8 @@
               debit: { type: "number", description: "Bâtiment : débit de pointe transmis par le CVC, en l/s." },
               pRequise: { type: "number", description: "Bâtiment : pression requise à son entrée, en bar." },
               surpresseur: { type: "boolean", description: "Le surpresseur est à ce point (branchement ou té)." },
-              x: { type: "number" }, y: { type: "number" }
+              x: { type: "number", description: "Position sur le plan vu du dessus, vers la droite, en unités du dessin (sans échelle)." },
+              y: { type: "number", description: "Position sur le plan vu du dessus, vers le bas, en unités du dessin (sans échelle)." }
             }
           }
         },
@@ -296,8 +297,7 @@
     const r = copie(entree), erreurs = [], ajouts = [];
     delete r.format;
     const p = r.parametres = Object.assign({}, DEF_VRD, r.parametres || {});
-    for (const k of Object.keys(DEF_VRD)) if (k !== "etages" && (!entree || !entree.parametres || entree.parametres[k] == null)) ajouts.push(`parametres.${k} = ${JSON.stringify(DEF_VRD[k])} (valeur par défaut)`);
-    if (!Array.isArray(p.etages) || !p.etages.length) p.etages = copie(DEF_VRD.etages);
+    for (const k of Object.keys(DEF_VRD)) if (!entree || !entree.parametres || entree.parametres[k] == null) ajouts.push(`parametres.${k} = ${JSON.stringify(DEF_VRD[k])} (valeur par défaut)`);
     if (E && !E.MATERIAUX[p.materiau]) erreurs.push(`parametres.materiau "${p.materiau}" inconnu : ${Object.keys(E.MATERIAUX).join(", ")}.`);
     if (!Array.isArray(r.noeuds)) { erreurs.push("noeuds doit être une liste."); r.noeuds = []; }
     if (!Array.isArray(r.troncons)) { erreurs.push("troncons doit être une liste."); r.troncons = []; }

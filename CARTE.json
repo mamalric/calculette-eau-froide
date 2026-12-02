@@ -2,8 +2,8 @@
  "format": "carte-projet 1",
  "titre": "Calculette Eau froide : le parcours de l'utilisateur",
  "sous_titre": [
-  "Version 5, brouillon du 2026-11-29 (version 4 validée le 2026-11-28)",
-  "Version 5 : pilotage par une IA ajouté, demandé par Marius, à valider."
+  "Version 5, brouillon du 2026-12-02 (version 4 validée le 2026-11-28)",
+  "Version 5 : pilotage par une IA et tracé VRD vu du dessus, demandés par Marius, à valider."
  ],
  "titre_pos": [
   40.0,
@@ -158,9 +158,9 @@
    "etat": "en_cours",
    "titre": "Tracé enterré",
    "texte": [
-    "sur le synoptique, dénivelés, matériau"
+    "synoptique vu du dessus, cotes, matériau"
    ],
-   "note": ""
+   "note": "vue du dessus le 2026-12-02"
   },
   {
    "id": "v3",
@@ -288,7 +288,7 @@
    "etat": "en_cours",
    "titre": "Synoptique de saisie",
    "texte": [
-    "tracé à angle droit, de nœud à nœud, sans chevauchement ; couleurs par paramètre ; plusieurs bâtiments et compteurs ; niveaux à agrandir"
+    "tracé à angle droit, de nœud à nœud, sans chevauchement ; couleurs par paramètre ; plusieurs bâtiments et compteurs ; niveaux en CVC, vue du dessus en VRD"
    ],
    "note": "compteurs et niveaux le 2026-11-29"
   },

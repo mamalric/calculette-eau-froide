@@ -215,7 +215,8 @@ figure.syn svg{width:100%;height:auto;border:1px solid var(--line);border-radius
 .noeud .forme{fill:#fff;stroke:#20718f;stroke-width:2}.noeud.type-noeud .forme,.noeud.type-source .forme{fill:#20718f}
 .lettre{font-size:13px;font-weight:800;fill:#fff}.nom{font-size:11px;font-weight:700;fill:#111}.nom.petit{font-size:10px;fill:#444}
 .resume,.info{font-size:9.5px;fill:#444}.noeud.haute .forme{stroke:#bc3f38}.noeud.moyenne .forme{stroke:#b07312}.lien-provisoire{display:none}
-.poignees{display:none}.picto{fill:none;stroke:#20718f;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.cadre-bat{fill:none;stroke:#4F6B1C;stroke-width:1.2;stroke-dasharray:6 4}.nom-bat{font-size:12px;font-weight:700;fill:#4F6B1C}
+.poignees,.fond-plan{display:none}.ombre{fill:#000;opacity:.1}.acrotere{fill:none;stroke:#20718f;stroke-width:.8;opacity:.6}.noeud.haute .acrotere{stroke:#bc3f38}.noeud.moyenne .acrotere{stroke:#b07312}.livraison{fill:#20718f}
+.picto{fill:none;stroke:#20718f;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.cadre-bat{fill:none;stroke:#4F6B1C;stroke-width:1.2;stroke-dasharray:6 4}.nom-bat{font-size:12px;font-weight:700;fill:#4F6B1C}
 text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
   function copieSynoptique(svgEl) {
     const c = svgEl.cloneNode(true);
@@ -229,7 +230,8 @@ text{font-family:Calibri,'Segoe UI',Arial,sans-serif}</style>`;
       const zb = z ? z.getBBox() : null;
       const g = zb && zb.width ? { x: Math.min(g0.x, zb.x), y: Math.min(g0.y, zb.y), width: Math.max(g0.x + g0.width, zb.x + zb.width) - Math.min(g0.x, zb.x), height: Math.max(g0.y + g0.height, zb.y + zb.height) - Math.min(g0.y, zb.y) } : g0;
       const H = (racine.Synoptique && racine.Synoptique.HAUTEUR_NIVEAU) || 150;
-      const x0 = Math.min(b.x, g.x) - 90, y0 = Math.floor((Math.min(b.y, g.y) - 10) / H) * H;
+      const plan = !!svgEl.querySelector(".fond-plan");   // vue du dessus : pas de bandes de niveau
+      const x0 = Math.min(b.x, g.x) - (plan ? 30 : 90), y0 = plan ? Math.min(b.y, g.y) - 30 : Math.floor((Math.min(b.y, g.y) - 10) / H) * H;
       const x1 = Math.max(b.x + b.width, g.x + g.width) + 30, y1 = Math.max(b.y + b.height, g.y + g.height) + 30;
       if (isFinite(x0) && x1 > x0 && y1 > y0) {
         c.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);

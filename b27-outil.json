@@ -435,7 +435,7 @@
     "properties": {
      "reseau": {
       "type": "object",
-      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Les coordonnées x et y sont facultatives.",
+      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Le synoptique est vu du dessus, sans niveaux ni échelle ; les coordonnées x et y sont facultatives.",
       "required": [
        "noeuds",
        "troncons"
@@ -542,10 +542,12 @@
            "description": "Le surpresseur est à ce point (branchement ou té)."
           },
           "x": {
-           "type": "number"
+           "type": "number",
+           "description": "Position sur le plan vu du dessus, vers la droite, en unités du dessin (sans échelle)."
           },
           "y": {
-           "type": "number"
+           "type": "number",
+           "description": "Position sur le plan vu du dessus, vers le bas, en unités du dessin (sans échelle)."
           }
          }
         }
@@ -1018,7 +1020,7 @@
     "properties": {
      "reseau": {
       "type": "object",
-      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Les coordonnées x et y sont facultatives.",
+      "description": "Réseau d'eau potable enterré ramifié, du branchement (type source) aux bâtiments (type groupe), avec un surpresseur éventuel. Le maillé est hors de l'outil. Le synoptique est vu du dessus, sans niveaux ni échelle ; les coordonnées x et y sont facultatives.",
       "required": [
        "noeuds",
        "troncons"
@@ -1125,10 +1127,12 @@
            "description": "Le surpresseur est à ce point (branchement ou té)."
           },
           "x": {
-           "type": "number"
+           "type": "number",
+           "description": "Position sur le plan vu du dessus, vers la droite, en unités du dessin (sans échelle)."
           },
           "y": {
-           "type": "number"
+           "type": "number",
+           "description": "Position sur le plan vu du dessus, vers le bas, en unités du dessin (sans échelle)."
           }
          }
         }
