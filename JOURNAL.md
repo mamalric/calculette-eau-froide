@@ -9,7 +9,7 @@
 - Reprise des réseaux enregistrés : positions gardées si les bâtiments ont la place en plan, sinon réseau redisposé une fois, avec un message ; le champ `vue: "plan"` du fichier le retient. Le champ `etages`, sans effet sur le calcul VRD, n'est plus écrit.
 - Note : synoptique en plan sur fond blanc, légende "vu du dessus, sans échelle". IA : schéma VRD, `b27-outil.json` et `llms.txt` à jour. À propos : version v1.1. Corrigé au passage : un nouveau bâtiment sautait une lettre (Bât E après Bât C).
 - Tests : `tests/test_synoptique.js`, 5 tests (2 000 réseaux au hasard disposés sans aucun chevauchement, calcul inchangé, reprise des anciens réseaux, CVC inchangée) ; 13 CVC, 9 VRD, 12 pilotage et le stress test passent toujours. Vérifié dans le navigateur : exemple, tracé et bâtiment à la souris au-dessus de la conduite, bâtiment glissé, ancien réseau redisposé, chargement par `window.B27`, note, thème sombre, page CVC. Le stockage du navigateur a été remis comme avant l'essai.
-- Carte : tuiles "Tracé enterré" et "Synoptique de saisie" mises à jour, états inchangés (en cours, à essayer par Marius), version 5 toujours en brouillon. Rien n'est commité.
+- Carte : tuiles "Tracé enterré" et "Synoptique de saisie" mises à jour, états inchangés (en cours, à essayer par Marius), version 5 toujours en brouillon. Commité (81b12e2), puis dev et main poussés et mis en ligne le même jour, à la demande de Marius.
 - Reste à faire : essai par Marius et le collègue VRD.
 
 ## 2026-11-29 (pilotage par une IA mis en commun)
