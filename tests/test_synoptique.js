@@ -80,33 +80,52 @@ test("page CVC : les niveaux restent (sans l'option plan)", () => {
 });
 
 /* Vue par niveaux (page CVC), disposition d'un réseau reçu sans coordonnées. Rien ne doit se
-   recouper, sauf le trait commun d'un même nœud : les traits qui en partent l'un sur l'autre et les
-   coudes posés dessus sont la marque de ce trait, voulue. Mêmes cas que dans la calculette ECS. */
+   recouper : le trait commun d'un nœud est une chaîne de coudes reliés par des tronçons de
+   longueur nulle, sans trait posé sur un autre. Mêmes cas que dans la calculette ECS. */
 const copie = r => JSON.parse(JSON.stringify(r));
-function horsTraitCommun(s, res) {
+// Tous les conflits que le synoptique signalerait en rouge
+function conflits(s, res) {
   const tout = new Set();
   for (const t of res.troncons) tout.add("T:" + t.id);
   for (const x of res.noeuds) tout.add("N:" + x.id);
-  const T = Object.fromEntries(res.troncons.map(t => [t.id, t])), coudeDe = {};
-  for (const t of res.troncons) if (t.coude) coudeDe[t.vers] = t.de;
-  const depart = k => coudeDe[T[k].de] || T[k].de;
-  return s.conflits(null, tout).filter(c => {
-    const [p, q] = c.ids;
-    if (p[0] === "T" && q[0] === "T") return depart(p.slice(2)) !== depart(q.slice(2));
-    const nn = p[0] === "N" ? p : q, tt = p[0] === "T" ? p : q;
-    return !(coudeDe[nn.slice(2)] && tt[0] === "T" && depart(tt.slice(2)) === coudeDe[nn.slice(2)]);
-  }).map(c => c.ids.join(" / ") + " : " + c.texte);
+  return s.conflits(null, tout).map(c => c.ids.join(" / ") + " : " + c.texte);
 }
 // Structure conservée : chaque tronçon d'origine dessert le même nœud avec la même longueur, et part
-// de son nœud d'origine ou d'un coude que relie à lui un tronçon de longueur nulle.
+// de son nœud d'origine ou d'un coude que relie à lui une suite de tronçons de longueur nulle.
 function structureConservee(avant, apres) {
   const T = Object.fromEntries(apres.troncons.map(t => [t.id, t]));
+  const amont = id => apres.troncons.find(u => u.vers === id);
   for (const t0 of avant.troncons) {
     const t = T[t0.id];
     assert.ok(t && t.vers === t0.vers && t.longueur === t0.longueur, t0.id + " inchangé");
-    if (t.de !== t0.de) { const c = apres.troncons.find(u => u.vers === t.de); assert.ok(c && c.coude && c.longueur === 0 && c.de === t0.de, t0.id + " part d'un coude de " + t0.de); }
+    let de = t.de;
+    for (let c = amont(de); de !== t0.de && c && c.coude && c.longueur === 0; c = amont(de)) de = c.de;
+    assert.strictEqual(de, t0.de, t0.id + " part de " + t0.de + " ou d'un coude qui en dépend");
   }
   assert.strictEqual(apres.troncons.length - avant.troncons.length, apres.noeuds.length - avant.noeuds.length, "un tronçon par coude ajouté");
+  const ids = new Set(avant.troncons.map(t => t.id));
+  for (const t of apres.troncons) if (!ids.has(t.id)) assert.ok(t.coude && t.longueur === 0, t.id + " ajouté : coude de longueur nulle");
+}
+// Nœud dont deux fils traversent son niveau (leur sous-arbre monte au-dessus et descend en dessous) :
+// avec des bandes de niveau et des colonnes droites, le trait commun recoupe forcément la branche de
+// l'un d'eux, qui va du haut au bas de la bande
+function deuxTraversees(res) {
+  const F = {}, N = Object.fromEntries(res.noeuds.map(x => [x.id, x])), H = {}, B = {};
+  for (const x of res.noeuds) F[x.id] = [];
+  for (const t of res.troncons) F[t.de].push(N[t.vers]);
+  const et = x => { let hh = x.etage, b = hh; for (const m of F[x.id]) { et(m); hh = Math.max(hh, H[m.id]); b = Math.min(b, B[m.id]); } H[x.id] = hh; B[x.id] = b; };
+  et(res.noeuds[0]);
+  const trav = (m, L) => m.etage > L ? B[m.id] < L : m.etage < L ? H[m.id] > L : H[m.id] > L && B[m.id] < L;
+  return res.noeuds.some(x => F[x.id].filter(m => trav(m, x.etage)).length >= 2);
+}
+// Réseau construit nœud par nœud : N(id, niveau, type, nom), L(de, vers)
+function construit(f, nbNiv = 5) {
+  const noeuds = [], troncons = [];
+  let k = 0;
+  const N = (id, etage, type = "noeud", nom = "") => { noeuds.push({ id, type, nom, etage, ...(type === "groupe" ? { appareils: { lavabo: 1, douche: 1, wc: 1 } } : {}) }); return id; };
+  const L = (de, vers) => troncons.push({ id: "T" + (++k), de, vers, longueur: 2 + (k % 5) });
+  f(N, L);
+  return { parametres: { etages: Array.from({ length: nbNiv }, (_, i) => ({ nom: "N" + i, altitude: 3 * i })) }, noeuds, troncons };
 }
 /* Cas du défaut constaté le 2026-12-05 (réseau d'un château réhabilité, 32 éléments signalés) : un
    départ général dessert, au même niveau, plusieurs pieds de colonne qui montent chacun sur
@@ -148,10 +167,10 @@ function chateau() {
   }
   return { parametres: { etages }, noeuds, troncons };
 }
-test("niveaux, cas du défaut : plusieurs colonnes montantes au même niveau, rien ne se recoupe hors du trait commun", () => {
+test("niveaux, cas du défaut : plusieurs colonnes montantes au même niveau, rien ne se recoupe", () => {
   const avant = chateau(), r = copie(avant), s = syn(r, false);
   s.disposer();
-  assert.deepStrictEqual(horsTraitCommun(s, r), []);
+  assert.deepStrictEqual(conflits(s, r), []);
   assert.ok(r.noeuds.every(x => Number.isFinite(x.x) && Number.isFinite(x.y) && x.x % 10 === 0), "sur la grille");
   structureConservee(avant, r);
   const N = id => r.noeuds.find(x => x.id === id);
@@ -168,11 +187,11 @@ test("niveaux : trois bouts de ligne autour d'un compteur, à gauche, au-dessus 
   const r = { parametres: { etages: [{ nom: "RDC", altitude: 0 }] }, noeuds: [{ id: "S", type: "source", nom: "Compteur du pavillon (local ménage)", etage: 0 }, ...[1, 2, 3].map(i => ({ id: "G" + i, type: "groupe", nom: "G" + i, etage: 0 }))], troncons: [1, 2, 3].map(i => ({ id: "T" + i, de: "S", vers: "G" + i, longueur: 3 })) };
   const s = syn(r, false);
   assert.strictEqual(s.disposer(), 0);
-  assert.deepStrictEqual(horsTraitCommun(s, r), []);
+  assert.deepStrictEqual(conflits(s, r), []);
   const N = id => r.noeuds.find(x => x.id === id), S = N("S");
   assert.ok(N("G1").x < S.x && N("G1").y === S.y && N("G2").x === S.x && N("G2").y < S.y && N("G3").x > S.x && N("G3").y === S.y);
 });
-test("niveaux, 100 réseaux tirés au hasard (jusqu'à 70 nœuds, 6 niveaux) : rien ne se recoupe hors du trait commun", () => {
+test("niveaux, 100 réseaux tirés au hasard (jusqu'à 70 nœuds, 6 niveaux) : rien ne se recoupe", () => {
   let g = 12345;
   const h = () => (g = (g * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let essai = 0; essai < 100; essai++) {
@@ -192,8 +211,62 @@ test("niveaux, 100 réseaux tirés au hasard (jusqu'à 70 nœuds, 6 niveaux) : r
     const avant = { parametres: { etages: Array.from({ length: nbNiv }, (_, i) => ({ nom: "N" + i, altitude: 3 * i })) }, noeuds, troncons };
     const r = copie(avant), s = syn(r, false);
     s.disposer();
-    assert.deepStrictEqual(horsTraitCommun(s, r), [], "essai " + essai);
+    assert.deepStrictEqual(conflits(s, r), [], "essai " + essai);
     structureConservee(avant, r);
   }
+});
+test("niveaux : trait commun d'un nœud à cinq fils, une chaîne de coudes, aucun tronçon posé sur un autre", () => {
+  const avant = construit((N, L) => { N("S", 0, "source", "Compteur"); for (let i = 1; i <= 5; i++) L("S", N("G" + i, 0, "groupe", "G" + i)); });
+  const r = copie(avant), s = syn(r, false);
+  s.disposer();
+  assert.deepStrictEqual(conflits(s, r), []);
+  structureConservee(avant, r);
+  assert.ok(r.troncons.some(t => t.coude && t.de !== "S"), "au moins un coude part d'un autre coude");
+});
+test("niveaux : branches qui reviennent sur un niveau déjà occupé (compteur au RDC, distribution en sous-sol ou en combles, tés qui montent et descendent), rien ne se recoupe", () => {
+  const cas = [
+    construit((N, L) => {
+      N("S", 1, "source", "Compteur"); L("S", N("R", 1, "noeud", "Couloir RDC")); for (let i = 1; i <= 3; i++) L("R", N("Gr" + i, 1, "groupe", "Local " + i));
+      L("S", N("D", 0, "noeud", "Distribution en sous-sol"));
+      for (const c of ["A", "B", "C"]) { L("D", N(c + "0", 0, "noeud", "Pied " + c)); let b = c + "0"; for (let e = 1; e <= 3; e++) { L(b, N(c + e, e)); L(c + e, N(c + "g" + e, e, "groupe", "G" + c + e)); if (e < 3) L(c + e, N(c + "h" + e, e, "groupe", "H" + c + e)); b = c + e; } }
+    }),
+    construit((N, L) => {
+      N("S", 1, "source", "Compteur"); L("S", N("D", 4, "noeud", "Distribution en combles")); L("S", N("Gc", 1, "groupe", "Local technique"));
+      for (const c of ["A", "B", "C"]) { L("D", N(c + "4", 4, "noeud", "Tête " + c)); let hh = c + "4"; for (let e = 3; e >= 0; e--) { L(hh, N(c + e, e)); L(c + e, N(c + "g" + e, e, "groupe", "G" + c + e)); if (e % 2) L(c + e, N(c + "h" + e, e, "groupe", "H" + c + e)); hh = c + e; } }
+    }),
+    construit((N, L) => {
+      N("S", 1, "source", "Compteur"); let p = "S";
+      for (const c of ["A", "B", "C", "D"]) { L(p, N(c, 1, "noeud", "Té " + c)); L(c, N(c + "h", 2)); L(c + "h", N(c + "gh", 2, "groupe", "Haut " + c)); L(c, N(c + "b", 0)); L(c + "b", N(c + "gb", 0, "groupe", "Bas " + c)); p = c; }
+    }, 3)
+  ];
+  for (const [i, avant] of cas.entries()) {
+    const r = copie(avant), s = syn(r, false);
+    s.disposer();
+    assert.deepStrictEqual(conflits(s, r), [], "cas " + (i + 1));
+    structureConservee(avant, r);
+  }
+});
+test("niveaux, 200 réseaux tirés sans restriction (les branches montent et redescendent) : rien ne se recoupe, sauf sous un nœud dont deux fils traversent le niveau", () => {
+  let g = 777, inevitables = 0;
+  const h = () => (g = (g * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let essai = 0; essai < 200; essai++) {
+    const nbNiv = 1 + Math.floor(h() * 6), nb = 3 + Math.floor(h() * 70);
+    const noeuds = [{ id: "S", type: "source", nom: h() < 0.5 ? "Compteur" : "Compteur général du bâtiment principal", etage: Math.floor(h() * nbNiv) }], troncons = [];
+    for (let i = 1; i < nb; i++) {
+      const peres = noeuds.filter(x => x.type !== "groupe"), p = peres[Math.floor(h() * peres.length)], t = h();
+      let e = p.etage;
+      if (t < 0.25) e = Math.min(nbNiv - 1, e + 1); else if (t < 0.35) e = Math.max(0, e - 1); else if (t < 0.39) e = Math.min(nbNiv - 1, e + 2); else if (t < 0.42) e = Math.max(0, e - 2);
+      const gr = h() < 0.5;
+      noeuds.push({ id: "N" + i, type: gr ? "groupe" : "noeud", nom: h() < 0.3 ? "Nœud nommé " + i : "", etage: e, ...(gr && h() < 0.3 ? { seul: true } : {}) });
+      troncons.push({ id: "T" + i, de: p.id, vers: "N" + i, longueur: 3 });
+    }
+    const avant = { parametres: { etages: Array.from({ length: nbNiv }, (_, i) => ({ nom: "N" + i, altitude: 3 * i })) }, noeuds, troncons };
+    const r = copie(avant), s = syn(r, false);
+    s.disposer();
+    structureConservee(avant, r);
+    if (deuxTraversees(avant)) { inevitables++; continue; }
+    assert.deepStrictEqual(conflits(s, r), [], "essai " + essai);
+  }
+  assert.ok(inevitables < 40, inevitables + " réseaux à deux traversées sous un même nœud");
 });
 console.log(`${n} tests passés`);
