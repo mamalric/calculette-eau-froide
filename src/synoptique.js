@@ -228,61 +228,170 @@
       return { ids, base, axe, n, lim };
     }
 
-    /* ---------------- disposition d'un réseau reçu sans coordonnées (pilotage par une IA).
-       Le premier fils d'un autre niveau reste dans la colonne de son père : colonne montante
-       droite. Les fils du même niveau : un bout de ligne à gauche si la place est libre, un autre
-       juste en dessous quand rien n'arrive par le bas, les suivants à droite, dans la première
-       colonne libre du niveau ; le dernier sur le trait, les autres une voie plus bas pour que le
-       trait commun passe au-dessus d'eux. Les bandes de niveau s'agrandissent pour loger les
-       voies. Un tronçon en L reçoit un coude : il garde son id et sa longueur jusqu'au nœud qu'il
-       dessert, un tronçon de longueur nulle fait le retour. Rend le nombre de coudes ajoutés. */
+    /* ---------------- disposition d'un réseau reçu sans coordonnées (pilotage par une IA, reprise
+       d'un réseau d'Eau froide). Le premier fils d'un autre niveau reste dans la colonne de son
+       père : colonne montante droite. Les fils du même niveau : un bout de ligne à gauche quand
+       rien n'arrive de la gauche, un autre juste en dessous quand rien n'arrive par le bas, sinon
+       juste au-dessus quand rien n'arrive par le haut, que le nœud n'a pas de nom (il occupe ce
+       coin, l'étiquette du trait n'y tiendrait pas) et que cela évite un coude, les suivants à
+       droite ; le dernier sur le trait, les autres une voie plus bas pour que le trait commun
+       passe au-dessus d'eux, ou une voie plus haut quand ils alimentent un niveau supérieur,
+       pour que leur colonne ne recoupe pas ce trait. Chaque fils est disposé d'abord
+       avec tout ce qu'il alimente, colonnes montantes et étages compris, puis posé en bloc dans la
+       première colonne où rien ne se touche, avec les distances de conflits() et la place du nom
+       des nœuds (2026-12-05 : les colonnes et les tuiles d'un étage se chevauchaient quand un
+       nœud avait plusieurs fils dont certains montaient). Les bandes de niveau s'agrandissent
+       pour loger les voies. Un tronçon en L reçoit un coude : il garde son id et sa longueur
+       jusqu'au nœud qu'il dessert, un tronçon de longueur nulle fait le retour. Rend le nombre
+       de coudes ajoutés. */
     disposer() {
       if (this.plan) return this.disposerPlan();
-      const res = this.reseau, PAS = 180, VOIE = 40, GAUCHE = 40;
+      const res = this.reseau, PAS = 180, VOIE = 40, GAUCHE = 40, ETAGE = 1e6;
       const parId = Object.fromEntries(res.noeuds.map(n => [n.id, n]));
-      const fils = {}; for (const n of res.noeuds) fils[n.id] = [];
-      for (const t of res.troncons) if (fils[t.de] && parId[t.vers]) fils[t.de].push(parId[t.vers]);
+      const fils = {}, aPere = new Set();
+      for (const n of res.noeuds) fils[n.id] = [];
+      for (const t of res.troncons) if (fils[t.de] && parId[t.vers]) { fils[t.de].push(parId[t.vers]); aPere.add(t.vers); }
       const niv = n => n.etage || 0, feuille = n => !fils[n.id].length;
-      const pos = {}, occ = new Set(), voieMax = {};
-      const prendre = (c, l) => occ.add(l + ":" + c), pris = (c, l) => occ.has(l + ":" + c);
-      const entre = (a, b) => { const o = []; for (let l = Math.min(a, b) + 1; l < Math.max(a, b); l++) o.push(l); return o; };
-      const mettre = (n, c, voie, dx = 0) => { pos[n.id] = { c, voie, dx }; prendre(c, niv(n)); voieMax[niv(n)] = Math.max(voieMax[niv(n)] || 0, voie); };
-      // parBas : le nœud est atteint par un trait qui monte vers lui dans sa colonne
-      const placer = (n, c, voie, parBas) => {
-        if (pos[n.id]) return;
-        mettre(n, c, voie);
-        const meme = fils[n.id].filter(m => niv(m) === niv(n)).sort((a, b) => feuille(b) - feuille(a));
-        const [haut, ...autres] = fils[n.id].filter(m => niv(m) !== niv(n));
-        if (haut) {   // colonne montante (ou descendante) droite : les niveaux traversés sont pris
-          for (const l of entre(niv(n), niv(haut))) prendre(c, l);
-          placer(haut, c, 0, niv(haut) > niv(n));
-        }
-        const droite = [...autres];
-        let gauche = false, dessous = false;
-        for (const m of meme) {
-          if (feuille(m) && !gauche && !pris(c - 1, niv(n))) { gauche = true; mettre(m, c, voie, -GAUCHE); prendre(c - 1, niv(n)); continue; }
-          if (feuille(m) && !dessous && !parBas && !(haut && niv(haut) < niv(n))) { dessous = true; mettre(m, c, voie + 1); continue; }
-          droite.push(m);
-        }
-        let k = c;
-        droite.forEach((m, i) => {
-          const traverses = entre(niv(n), niv(m));
-          do k++; while ([niv(n), niv(m), ...traverses].some(l => pris(k, l)));
-          for (const l of traverses) prendre(k, l);
-          prendre(k, niv(n));
-          placer(m, k, niv(m) !== niv(n) ? 0 : i < droite.length - 1 ? voie + 1 : voie, niv(m) > niv(n));
-        });
+      // Niveau le plus haut atteint par un sous-arbre : un fils qui monte passe au-dessus du trait
+      const sommet = {};
+      const plusHaut = (n, vus = new Set()) => {
+        if (sommet[n.id] != null) return sommet[n.id];
+        vus.add(n.id);
+        let h = niv(n);
+        for (const m of fils[n.id]) if (!vus.has(m.id)) h = Math.max(h, plusHaut(m, vus));
+        return (sommet[n.id] = h);
       };
-      const fin = () => Math.max(-1, ...Object.values(pos).map(p => p.c));
-      for (const s of res.noeuds.filter(n => n.type === "source")) placer(s, fin() < 0 ? 0 : fin() + 2, 0, false);
-      for (const n of res.noeuds) if (!pos[n.id]) placer(n, fin() + 2, 0, false);   // nœuds isolés
-      // bandes : la voie 0 au milieu de la bande, ou en haut quand des voies s'ajoutent dessous
-      const etages = res.parametres.etages || (res.parametres.etages = [{ nom: "RDC", altitude: 0 }]);
-      for (const [l, m] of Object.entries(voieMax)) if (m > 0 && etages[l]) etages[l].hs = Math.max(this.hNiv(+l), arrondi(60 + m * VOIE + GROUPE.h + 20));
+      /* Disposition en coordonnées provisoires : x en unités du dessin, y = niveau et voie (un
+         niveau est assez haut pour que rien ne déborde sur le voisin, sauf les colonnes). Chaque
+         élément garde ce qui sert aux contrôles : nature, rectangle, nœuds liés, faisceau (les
+         traits partant d'un même nœud sur le trait commun ne se contrôlent pas entre eux). */
+      const Y = (l, v) => -l * ETAGE + v * VOIE;
+      const trait = (p, q, ids, fan) => ({ t: "trait", p, q, r: rect(p.x, p.y, q.x, q.y), ids, fan });
+      const forme = (n, x, y, s) => {
+        if (n.type === "source") return { t: "boite", r: rect(x - 13, y - 13, x + 13, y + 13), ids: [n.id] };
+        if (n.type !== "groupe") return { t: "point", r: rect(x - 6, y - 6, x + 6, y + 6), ids: [n.id] };
+        const d = n.seul ? SEUL : GROUPE, L = d.l, h = d.h;
+        const r = s.x > 0 ? rect(x, y - h / 2, x + L, y + h / 2) : s.x < 0 ? rect(x - L, y - h / 2, x, y + h / 2)
+          : s.y < 0 ? rect(x - L / 2, y - h, x + L / 2, y) : rect(x - L / 2, y, x + L / 2, y + h);
+        return { t: "boite", r, ids: [n.id] };
+      };
+      // Place du nom (en haut à droite d'un nœud, sous le point d'alimentation), comme dessiner()
+      const nom = (n, x, y) => {
+        const s = String(n.nom || "");
+        if (n.type === "source") { const l = Math.max(26, s.length * 6.5, 90); return [{ t: "texte", r: rect(x - l / 2, y + 22, x + l / 2, y + 46), ids: [n.id] }]; }
+        return n.type === "noeud" && s ? [{ t: "texte", r: rect(x + 8, y - 19, x + 10 + s.length * 5.8, y - 6), ids: [n.id] }] : [];
+      };
+      const heurte = (a, b) => {
+        if (a.fan && a.fan === b.fan) return false;
+        const c = a.ids.find(id => b.ids.includes(id));
+        if (c != null) {
+          if (a.t !== "trait" || b.t !== "trait") return false;   // un trait et ses extrémités, un nœud et son nom
+          // deux traits d'un même nœud : comparés loin du nœud, ils ne doivent pas se superposer
+          const pc = a.ids[0] === c ? a.p : a.q, ea = a.ids[0] === c ? a.q : a.p, eb = b.ids[0] === c ? b.q : b.p;
+          const ra = raccourci(pc, ea, M.trait), rb = raccourci(pc, eb, M.trait);
+          return !!(ra && rb) && dist(rect(ra.x, ra.y, ea.x, ea.y), rect(rb.x, rb.y, eb.x, eb.y)) < 1;
+        }
+        if (a.t === "texte" || b.t === "texte") {   // un nom peut toucher un autre élément, pas le recouvrir
+          const r = (a.t === "texte" ? a : b).r;
+          return dist(rect(r.x0 + 1, r.y0 + 1, r.x1 - 1, r.y1 - 1), (a.t === "texte" ? b : a).r) === 0;
+        }
+        const m = a.t === "trait" && b.t === "trait" ? M.trait
+          : a.t === "trait" || b.t === "trait" ? (a.t === "point" || b.t === "point" ? M.point : M.boite)
+          : a.t === "point" && b.t === "point" ? M.points : M.boites;
+        return dist(a.r, b.r) < m - 1e-6;
+      };
+      const decaler = (it, dx) => Object.assign({}, it, { r: { x0: it.r.x0 + dx, y0: it.r.y0, x1: it.r.x1 + dx, y1: it.r.y1 } },
+        it.p ? { p: { x: it.p.x + dx, y: it.p.y }, q: { x: it.q.x + dx, y: it.q.y } } : {});
+      const emprise = items => items.reduce((e, it) => rect(Math.min(e.x0, it.r.x0), Math.min(e.y0, it.r.y0), Math.max(e.x1, it.r.x1), Math.max(e.y1, it.r.y1)), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+      const libre = (items, deja) => {
+        const e = emprise(items), proches = deja.filter(b => dist(e, b.r) < 12);
+        return !items.some(a => proches.some(b => heurte(a, b)));
+      };
+      const poser = (B, b, dx) => {
+        for (const it of b.items) B.items.push(decaler(it, dx));
+        for (const [id, p] of Object.entries(b.pos)) B.pos[id] = { x: p.x + dx, v: p.v };
+      };
+      const vu = new Set();
+      /* Bloc d'un nœud et de ce qu'il alimente, le nœud en x = 0 sur la voie v de son niveau.
+         s : sens d'arrivée (null pour une racine) ; cote : +1 quand le nœud pend sous un trait
+         commun (rien ne doit remonter au-dessus), -1 quand il est au-dessus, 0 sinon. */
+      const bloc = (n, v, s, cote) => {
+        vu.add(n.id);
+        const L = niv(n), y = Y(L, v), a = s || { x: 0, y: 0 };
+        const B = { items: [forme(n, 0, y, s || { x: 1, y: 0 }), ...nom(n, 0, y)], pos: { [n.id]: { x: 0, v } } };
+        const enfants = fils[n.id].filter(m => !vu.has(m.id));
+        enfants.forEach(m => vu.add(m.id));
+        const autres = enfants.filter(m => niv(m) !== L);
+        const memes = enfants.filter(m => niv(m) === L).sort((p, q) => feuille(q) - feuille(p));
+        // colonne droite, vers le haut si rien n'arrive d'en haut ni ne passe au-dessus (et à l'inverse)
+        const col = autres.find(m => niv(m) > L ? a.y <= 0 && cote !== 1 : a.y >= 0 && cote !== -1);
+        if (col) {
+          const yc = Y(niv(col), 0);
+          B.items.push(trait({ x: 0, y }, { x: 0, y: yc }, [n.id, col.id], null));
+          poser(B, bloc(col, 0, { x: 0, y: niv(col) > L ? -1 : 1 }, 0), 0);
+        }
+        const droite = autres.filter(m => m !== col);
+        // Bouts de ligne autour du nœud : à gauche, juste en dessous, sinon juste au-dessus (pas
+        // sous un nom, et seulement s'il évite un coude : au moins deux fils resteraient à droite,
+        // sinon le dernier va sur le trait et laisse la place à l'étiquette du bout de gauche) ;
+        // chacun seulement s'il ne touche rien de ce qui est déjà dans le bloc
+        const pres = { gauche: false, dessous: false, dessus: false };
+        const essai = (cle, m, dx, dv, s) => {
+          if (pres[cle]) return false;
+          const b = bloc(m, v + dv, s, cote), l = trait({ x: 0, y }, { x: dx, y: Y(L, v + dv) }, [n.id, m.id], null);
+          if (!libre([...b.items.map(it => decaler(it, dx)), l], B.items)) return false;
+          pres[cle] = true; B.items.push(l); poser(B, b, dx);
+          return true;
+        };
+        memes.forEach((m, i) => {
+          if (feuille(m) && ((a.x <= 0 && essai("gauche", m, -GAUCHE, 0, { x: -1, y: 0 }))
+            || (a.y >= 0 && cote !== -1 && !(col && niv(col) < L) && essai("dessous", m, 0, 1, { x: 0, y: 1 }))
+            || (a.y <= 0 && cote !== 1 && !(col && niv(col) > L) && !(n.type === "noeud" && n.nom)
+              && droite.length + memes.length - i >= 2 && essai("dessus", m, 0, -1, { x: 0, y: -1 })))) return;
+          droite.push(m);
+        });
+        // Fils à droite : chacun dans la première colonne libre pour tout son bloc et son trait
+        let k = 0;
+        droite.forEach((m, i) => {
+          const Lm = niv(m), dernier = i === droite.length - 1 && Lm === L;
+          let vm = v, sm = { x: 1, y: 0 }, cm = cote;
+          if (Lm !== L) { vm = 0; sm = { x: 0, y: Lm > L ? -1 : 1 }; cm = 0; }
+          else if (!dernier) { const c = cote || (plusHaut(m) > L ? -1 : 1); vm = v + c; sm = { x: 0, y: c }; cm = c; }
+          const b = bloc(m, vm, sm, cm), eb = emprise(b.items), eB = emprise(B.items), coude = "coude:" + m.id;
+          // au-delà de cette colonne le bloc ne peut plus rien toucher : on s'y arrête quoi qu'il arrive
+          const limite = Math.max(k + 1, Math.ceil((eB.x1 + 20 - eb.x0) / PAS));
+          for (let j = k + 1; ; j++) {
+            const X = j * PAS, liens = [trait({ x: 0, y }, { x: X, y }, [n.id, dernier ? m.id : coude], n.id)];
+            if (!dernier) liens.push(trait({ x: X, y }, { x: X, y: Y(Lm, vm) }, [coude, m.id], n.id), { t: "point", r: rect(X - 6, y - 6, X + 6, y + 6), ids: [coude], fan: n.id });
+            if (j >= limite || libre([...b.items.map(it => decaler(it, X)), ...liens], B.items)) { B.items.push(...liens); poser(B, b, X); k = j; break; }
+          }
+        });
+        return B;
+      };
+      // Arbres côte à côte : les points d'alimentation d'abord, puis les nœuds sans amont
+      const tout = { items: [], pos: {} };
+      const racine = n => {
+        if (vu.has(n.id)) return;
+        const b = bloc(n, 0, null, 0);
+        let dx = 0;
+        if (tout.items.length) { const e = emprise(tout.items); dx = Math.ceil((e.x1 + PAS - emprise(b.items).x0) / PAS) * PAS; }
+        poser(tout, b, dx);
+      };
+      res.noeuds.filter(n => n.type === "source").forEach(racine);
+      res.noeuds.filter(n => !aPere.has(n.id)).forEach(racine);
+      res.noeuds.forEach(racine);   // boucles sans amont
+      // Bandes : la voie unique au milieu de la bande ; sinon les voies du haut vers le bas
+      const voies = {};
       for (const n of res.noeuds) {
-        const p = pos[n.id], l = niv(n), m = voieMax[l] || 0;
-        n.x = p.c * PAS + p.dx;
-        n.y = m > 0 ? this.basNiv(l) - this.hNiv(l) + 60 + p.voie * VOIE : this.yNiveau(l);
+        const p = tout.pos[n.id], e = voies[niv(n)] || (voies[niv(n)] = [p.v, p.v]);
+        e[0] = Math.min(e[0], p.v); e[1] = Math.max(e[1], p.v);
+      }
+      const etages = res.parametres.etages || (res.parametres.etages = [{ nom: "RDC", altitude: 0 }]);
+      for (const [l, [v0, v1]] of Object.entries(voies)) if (v1 > v0 && etages[l]) etages[l].hs = Math.max(this.hNiv(+l), arrondi(60 + (v1 - v0) * VOIE + GROUPE.h + 20));
+      for (const n of res.noeuds) {
+        const p = tout.pos[n.id], l = niv(n), [v0, v1] = voies[l];
+        n.x = p.x;
+        n.y = v1 > v0 ? this.basNiv(l) - this.hNiv(l) + 60 + (p.v - v0) * VOIE : this.yNiveau(l);
       }
       // coudes
       let coudes = 0;
@@ -714,9 +823,24 @@
         for (const yy of [cy - h / 2, y0 + 10, y1 - 10 - h, y0 + (y1 - y0) / 4 - h / 2, y0 + 3 * (y1 - y0) / 4 - h / 2])
           cands.push(rect(a.x - 7 - w, yy, a.x - 7, yy + h), rect(a.x + 7, yy, a.x + 7 + w, yy + h));
       }
+      /* Places de secours, essayées seulement quand aucune des précédentes n'est libre (trait court
+         entre une tuile et une colonne, trait commun d'un réseau disposé automatiquement) : un peu
+         plus loin du trait, ou débordant de ses extrémités. Une étiquette qui tenait ne bouge pas.
+         Elles gardent 2 d'écart avec leurs voisines : le texte déborde un peu des 12 par ligne. */
+      const premieres = cands.length;
+      if (a.y === b.y) {
+        const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), cx = (x0 + x1) / 2;
+        for (const d of [0, 12, 24, 36]) for (const xx of d ? [cx - w / 2, x0 + 10, x1 - 10 - w, x0 + 10 - w, x1 - 10] : [x0 + 10 - w, x1 - 10])
+          cands.push(rect(xx, a.y - 5 - h - d, xx + w, a.y - 5 - d), rect(xx, a.y + 5 + d, xx + w, a.y + 5 + h + d));
+      } else {
+        const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), cy = (y0 + y1) / 2;
+        for (const d of [0, 12, 24, 36]) for (const yy of d ? [cy - h / 2, y0 + 10, y1 - 10 - h, y0 + 10 - h, y1 - 10] : [y0 + 10 - h, y1 - 10])
+          cands.push(rect(a.x - 7 - d - w, yy, a.x - 7 - d, yy + h), rect(a.x + 7 + d, yy, a.x + 7 + d + w, yy + h));
+      }
       let mieux = cands[0], score = Infinity;
-      for (const c of cands) {
-        const s = obstacles.reduce((t, o) => t + recouvre(c, o), 0);
+      for (const [i, c] of cands.entries()) {
+        const e = i < premieres ? c : rect(c.x0 - 2, c.y0 - 2, c.x1 + 2, c.y1 + 2);
+        const s = obstacles.reduce((t, o) => t + recouvre(e, o), 0);
         if (s < score) { score = s; mieux = c; }
         if (s === 0) break;
       }
