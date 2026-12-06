@@ -5,7 +5,7 @@ type: application
 statut: en_cours
 pitch: Débits, diamètres et pertes de charge d'eau froide : bâtiment (CVC) et réseau enterré avec surpresseur (VRD).
 cree: 2026-11-28
-maj: 2026-12-05
+maj: 2026-12-06
 tags: [plomberie, vrd, eau-froide, calculette, dtu-60.11, surpresseur]
 stack: HTML + CSS + JS vanilla, une seule page, sans build (comme la Calculette ECS et Bouclage)
 lancer: double-clic sur start.bat (serveur local, port 8765) ou ouvrir cvc.html, vrd.html ; pour le panneau navigateur, serveur local de .claude/launch.json

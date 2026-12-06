@@ -2,6 +2,9 @@
 
 <!-- Dernière entrée en haut. Une entrée par session de travail ou par décision. Date au format AAAA-MM-JJ. -->
 
+## 2026-12-06 (mise en ligne de la disposition automatique)
+- Demande de Marius, depuis la session de la Calculette ECS et Bouclage : "Mets en ligne les deux calculettes". Les deux commits du synoptique par niveaux du 2026-12-05 (disposition automatique sans chevauchement, trait commun en chaîne, branches qui reviennent, étiquettes mesurées) passent de `dev` à `main`, que sert GitHub Pages. Tests passés avant publication (13, 9, 12, 12).
+
 ## 2026-12-05 (synoptique par niveaux : trait commun en chaîne, branches qui reviennent, étiquettes mesurées)
 - Suite de l'entrée précédente : à la question de savoir que faire des 7 coudes encore signalés, Marius a répondu "corrige les bugs". Mêmes corrections que dans la Calculette ECS et Bouclage (commit `05ea7a4` de sa branche de travail), reportées dans `src/synoptique.js` sans toucher à la vue du dessus : les deux copies du fichier diffèrent exactement par les mêmes lignes qu'avant.
 - Trait commun en chaîne : chaque coude part du précédent par un tronçon de longueur nulle, le dernier fils du dernier coude, au lieu que tous les tronçons partent du nœud l'un sur l'autre (principe déjà suivi par la vue du dessus). Château : 0 élément signalé au lieu de 7, calcul identique (le test "disposer ne change pas le calcul" compare débits, diamètres, vitesses, pertes et pressions de tous les tronçons et nœuds d'origine).
