@@ -1,0 +1,8 @@
+/* Règles propres à cet outil, sorties de sa copie de la charte le 2026-12-14. */
+/* Vue du dessus (VRD) : sol quadrillé, bâtiments en plan */
+#synoptique .sol{fill:var(--papier-2)}
+#synoptique .quadrillage{fill:none;stroke:var(--ligne);stroke-width:1;opacity:.7;pointer-events:none}
+#synoptique .ombre{fill:#000;opacity:.12;pointer-events:none}
+#synoptique .acrotere{fill:none;stroke:var(--froid);stroke-width:.8;opacity:.55;pointer-events:none}
+#synoptique .noeud.haute .acrotere{stroke:var(--haute)} #synoptique .noeud.moyenne .acrotere{stroke:var(--moyenne)}
+#synoptique .livraison{fill:var(--froid);pointer-events:none}
