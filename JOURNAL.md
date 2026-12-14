@@ -2,6 +2,12 @@
 
 <!-- Dernière entrée en haut. Une entrée par session de travail ou par décision. Date au format AAAA-MM-JJ. -->
 
+## 2026-12-14 (partie commune du pilotage par une IA)
+
+- Correction : le serveur MCP annonçait `cacheScope` "global", valeur que Claude Code refuse, et aucun outil ne se chargeait. Passé à "public".
+- La copie commune `src/pilotage_ia.js` porte aussi le pilotage de la page ouverte, construit pour les Gaines de ventilation ; il reste inactif ici (ni bouton ni connexion).
+- Tests passés ; commité et mis en ligne à la demande de Marius.
+
 ## 2026-12-06 (mise en ligne de la disposition automatique)
 - Demande de Marius, depuis la session de la Calculette ECS et Bouclage : "Mets en ligne les deux calculettes". Les deux commits du synoptique par niveaux du 2026-12-05 (disposition automatique sans chevauchement, trait commun en chaîne, branches qui reviennent, étiquettes mesurées) passent de `dev` à `main`, que sert GitHub Pages. Tests passés avant publication (13, 9, 12, 12).
 
