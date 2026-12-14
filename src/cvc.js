@@ -820,6 +820,8 @@
 
   const APROPOS = {
     versions: [
+      { v: "v2", date: "2026-12-14", titre: "Boutons en icônes",
+        texte: "En haut de la page, Ouvrir, Enregistrer, Synthèse et Note de calcul ne montrent plus que leur icône (le nom s'affiche au survol), le pilotage par une IA a sa propre icône, dont la couleur et la pastille disent l'état, et les boutons ne tournent plus au survol." },
       { v: "v1", date: "2026-11-28", titre: "Première version",
         texte: "Distribution intérieure d'eau froide saisie sur un synoptique par niveaux : logements et groupes d'appareils, nœuds, tronçons. Méthodes générale et simplifiée du NF DTU 60.11 P1-1, choix des diamètres par matériau, pertes de charge, pressions à l'heure de pointe et contrôles du § 3.1, débit de pointe à transmettre au VRD, note de calcul à la charte B27, synthèse à copier et enregistrement du réseau." }
     ],
